@@ -147,6 +147,7 @@
 
         <div id="adminBolum">
             <div class="menu-baslik">🛡️ ADMİN</div>
+            <button class="menu-btn" style="background:#17a2b8;" onclick="kayitliKullanicilariAc()">📝 KAYITLI KULLANICILAR</button>
             <button class="menu-btn" style="background:#6f42c1;" onclick="girisKayitlariniAc()">👥 GİRİŞ KAYITLARI</button>
             <button class="menu-btn" style="background:#0275d8;" onclick="tumVerileriYedekle()">💾 TÜM VERİLERİ YEDEKLE</button>
             <button class="menu-btn" style="background:#28a745;" onclick="document.getElementById('yedekInput').click()">📂 YEDEKTEN GERİ YÜKLE</button>
@@ -158,7 +159,7 @@
 
     <div id="kayitPencere">
         <div class="ic">
-            <div class="bas"><span>👥 Son Girişler</span><span style="cursor:pointer" onclick="document.getElementById('kayitPencere').style.display='none'">✕</span></div>
+            <div class="bas"><span id="kayitBaslik">👥 Son Girişler</span><span style="cursor:pointer" onclick="document.getElementById('kayitPencere').style.display='none'">✕</span></div>
             <div id="kayitListe"></div>
         </div>
     </div>
@@ -352,6 +353,13 @@
                 if (i !== kullanici.displayName) updateProfile(kullanici, { displayName: i }).catch(()=>{});
                 set(onlineRef, { isim: i, id: benimID, son: serverTimestamp() }).catch(()=>{});
                 set(ref(db, 'tum_kullanicilar/' + benimID), { isim: i, id: benimID, v: 2 }).catch(()=>{});
+                // Admin'in görebileceği kayıt bilgisi (e-posta herkese açık rehberde DEĞİL, burada durur)
+                const kt = Date.parse(kullanici.metadata?.creationTime || '');
+                update(ref(db, 'kayitli_kullanicilar/' + benimID), {
+                    isim: i, email: kullanici.email || '',
+                    ...(isNaN(kt) ? {} : { kayitTarihi: kt }),
+                    sonGiris: serverTimestamp()
+                }).catch(()=>{});
             };
             onValue(ref(db, '.info/connected'), (s) => {
                 if (s.val() === true) {
@@ -642,9 +650,39 @@
         };
 
         // ---------- Giriş kayıtları ----------
+        // ---------- Kayıtlı kullanıcılar (kim, ne zaman kayıt oldu) ----------
+        window.kayitliKullanicilariAc = async () => {
+            if (!adminMi()) return;
+            $('ayarlarMenu').style.display = 'none';
+            $('kayitBaslik').innerText = '📝 Kayıtlı Kullanıcılar';
+            $('kayitPencere').style.display = 'flex';
+            $('kayitListe').innerHTML = '<div class="k">Yükleniyor...</div>';
+            try {
+                const [kS, oS] = await Promise.all([get(ref(db, 'kayitli_kullanicilar')), get(ref(db, 'online_kullanicilar'))]);
+                const online = oS.val() || {};
+                const liste = Object.entries(kS.val() || {}).map(([uid, k]) => ({ uid, ...k }))
+                    .sort((a, b) => (b.kayitTarihi || 0) - (a.kayitTarihi || 0));
+                if (!liste.length) { $('kayitListe').innerHTML = '<div class="k">Henüz kayıtlı kullanıcı yok.</div>'; return; }
+                const tarih = (t) => t ? new Date(t).toLocaleString('tr-TR') : '-';
+                const bugun = new Date().toDateString();
+                const bugunKayit = liste.filter(k => k.kayitTarihi && new Date(k.kayitTarihi).toDateString() === bugun).length;
+                $('kayitListe').innerHTML =
+                    `<div class="k" style="background:#f7f7f7; margin:0 -16px; padding:9px 16px;"><b>Toplam: ${liste.length}</b> kullanıcı · Bugün kayıt olan: <b>${bugunKayit}</b></div>` +
+                    liste.map((k, i) => {
+                        const aktif = online[k.uid] && typeof online[k.uid].son === 'number' && simdi() - online[k.uid].son < ONLINE_SURE;
+                        return `
+                        <div class="k">
+                            <b>${liste.length - i}. ${aktif ? '🟢' : '⚪'} ${esc(k.isim || '-')}</b> · ${esc(k.email)}<br>
+                            <small>📝 Kayıt: ${tarih(k.kayitTarihi)} · 🕒 Son giriş: ${tarih(k.sonGiris)}</small>
+                        </div>`;
+                    }).join('');
+            } catch (e) { $('kayitListe').innerHTML = `<div class="k">Okunamadı: ${esc(e.message)}<br><small>Veritabanı kurallarını güncellediğinden emin ol.</small></div>`; }
+        };
+
         window.girisKayitlariniAc = async () => {
             if (!adminMi()) return;
             $('ayarlarMenu').style.display = 'none';
+            $('kayitBaslik').innerText = '👥 Son Girişler';
             $('kayitPencere').style.display = 'flex';
             $('kayitListe').innerHTML = '<div class="k">Yükleniyor...</div>';
             try {
