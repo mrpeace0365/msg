@@ -237,6 +237,7 @@
         //                    GİRİŞ / KAYIT
         // =====================================================
         let kayitModu = false;
+        let bekleyenIsim = "";
         const sekmeAyarla = (kayit) => {
             kayitModu = kayit;
             $('sekmeGiris').classList.toggle('aktif', !kayit);
@@ -271,13 +272,14 @@
             $('girisBtn').disabled = true; $('girisHata').innerText = '';
             try {
                 if (kayitModu) {
+                    bekleyenIsim = isim.slice(0, 30);   // onAuthStateChanged, updateProfile'dan ÖNCE tetiklenir
                     const c = await createUserWithEmailAndPassword(auth, email, sifre);
-                    await updateProfile(c.user, { displayName: isim.slice(0, 30) });
-                    localStorage.setItem('sohbetIsmi', isim.slice(0, 30));
+                    await updateProfile(c.user, { displayName: bekleyenIsim });
                 } else {
                     await signInWithEmailAndPassword(auth, email, sifre);
                 }
             } catch (e) {
+                bekleyenIsim = "";
                 $('girisHata').innerText = hataMesaji(e.code);
             } finally {
                 $('girisBtn').disabled = false;
@@ -314,8 +316,9 @@
             $('uygulama').style.display = 'flex';
             $('adminBolum').style.display = benAdmin ? 'block' : 'none';
             $('hesapBilgi').innerHTML = `👤 ${esc(u.email)}${benAdmin ? ' <b style="color:#6f42c1">(Admin)</b>' : ''}`;
-            const kIsim = localStorage.getItem('sohbetIsmi') || u.displayName || (u.email || '').split('@')[0];
-            $('isim').value = kIsim;
+            // Ad her zaman hesaptan gelir (eski sürümün tarayıcıda bıraktığı "Anonim" artık kullanılmaz)
+            localStorage.removeItem('sohbetIsmi');
+            $('isim').value = bekleyenIsim || u.displayName || (u.email || '').split('@')[0];
             if (!basladi) { basladi = true; uygulamayiBaslat(); girisKaydet(); }
         });
 
@@ -343,8 +346,10 @@
             // ---------- Online durumu (nabız sistemi) ----------
             const onlineRef = ref(db, 'online_kullanicilar/' + benimID);
             const durumYaz = () => {
-                const i = ($('isim').value || "Anonim").trim().slice(0, 30);
-                localStorage.setItem('sohbetIsmi', i);
+                let i = $('isim').value.trim().slice(0, 30);
+                if (!i) { i = kullanici.displayName || (kullanici.email || '').split('@')[0]; $('isim').value = i; }
+                // Ad değiştiyse hesaba da kaydet; böylece her cihazda aynı ad görünür
+                if (i !== kullanici.displayName) updateProfile(kullanici, { displayName: i }).catch(()=>{});
                 set(onlineRef, { isim: i, id: benimID, son: serverTimestamp() }).catch(()=>{});
                 set(ref(db, 'tum_kullanicilar/' + benimID), { isim: i, id: benimID, v: 2 }).catch(()=>{});
             };
