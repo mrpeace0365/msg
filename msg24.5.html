@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mega Sohbet Pro V27</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <link rel="icon" href="https://cdn-icons-png.flaticon.com/512/5968/5968771.png">
+
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, system-ui, sans-serif; height: 100dvh; margin: 0; display: flex; flex-direction: column; background-color: #e5ddd5; overflow: hidden; }
+        .ust-bar { background: #075e54; color: white; padding: 10px 15px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.2); z-index: 100; }
+        .oda-bilgi { display: flex; flex-direction: column; }
+        #odaBaslik { font-weight: bold; cursor: pointer; }
+        #onlineSayisi { font-size: 0.75rem; color: #dcf8c6; cursor: pointer; text-decoration: underline; }
+        .ust-butonlar button { background: none; border: none; color: white; font-size: 1.4rem; cursor: pointer; padding: 0 4px; }
+        #ozelModBar { display: none; background: #005c4b; color: white; padding: 10px 15px; font-size: 0.9rem; justify-content: space-between; align-items: center; }
+
+        /* GİRİŞ EKRANI */
+        #girisEkrani { position: fixed; inset: 0; background: linear-gradient(160deg, #075e54, #128c7e); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+        .giris-kutu { background: white; border-radius: 14px; padding: 24px; width: 100%; max-width: 340px; box-shadow: 0 8px 30px rgba(0,0,0,0.3); }
+        .giris-kutu h2 { margin: 0 0 4px; color: #075e54; text-align: center; }
+        .giris-kutu p.alt { margin: 0 0 16px; text-align: center; color: #777; font-size: 0.85rem; }
+        .giris-sekme { display: flex; margin-bottom: 14px; border-bottom: 2px solid #eee; }
+        .giris-sekme button { flex: 1; background: none; border: none; padding: 10px; font-weight: bold; color: #999; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -2px; }
+        .giris-sekme button.aktif { color: #075e54; border-bottom-color: #075e54; }
+        .giris-kutu input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 16px; }
+        .giris-kutu .ana-btn { width: 100%; padding: 13px; background: #25d366; color: white; border: none; border-radius: 8px; font-weight: bold; font-size: 1rem; cursor: pointer; }
+        .giris-kutu .ana-btn:disabled { opacity: 0.6; }
+        #girisHata { color: #dc3545; font-size: 0.85rem; min-height: 1.2em; margin-bottom: 8px; text-align: center; }
+        #sifremiUnuttum { display: block; text-align: center; margin-top: 12px; font-size: 0.85rem; color: #0275d8; cursor: pointer; }
+        #uygulama { display: none; flex-direction: column; height: 100dvh; }
+
+        /* ARAMA */
+        #aramaBar { display: none; background: #f0f0f0; padding: 8px 10px; border-bottom: 1px solid #ccc; align-items: center; gap: 6px; }
+        #aramaBar.acik { display: flex; }
+        #aramaInput { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 18px; border: 1px solid #bbb; font-size: 16px; outline: none; }
+        #aramaSonuc { font-size: 0.75rem; color: #555; white-space: nowrap; }
+        #aramaTemizle { background: none; border: none; font-size: 1.1rem; cursor: pointer; color: #666; }
+        mark { background: #ffe066; padding: 0 1px; border-radius: 2px; }
+        .bos-sonuc { text-align: center; color: #666; font-size: 0.9rem; margin-top: 20px; }
+
+        .modal-menu { display: none; position: fixed; top: 60px; right: 10px; background: white; border-radius: 10px; padding: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.3); z-index: 200; width: 290px; max-height: calc(100dvh - 80px); overflow-y: auto; }
+        .menu-satir { display: flex; justify-content: space-between; margin-bottom: 12px; }
+        .menu-btn { width: 100%; color: white; border: none; padding: 10px; border-radius: 5px; margin-top: 6px; cursor: pointer; font-weight: bold; }
+        .menu-baslik { font-size: 0.75rem; color: #888; font-weight: bold; margin: 14px 0 2px; border-top: 1px solid #eee; padding-top: 10px; }
+        #hesapBilgi { font-size: 0.8rem; color: #555; margin-bottom: 10px; word-break: break-all; }
+        #adminBolum { display: none; }
+        #onlineListe li { padding: 12px; border-bottom: 1px solid #eee; cursor: pointer; }
+
+        /* Giriş kayıtları penceresi */
+        #kayitPencere { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 500; align-items: center; justify-content: center; padding: 15px; }
+        #kayitPencere .ic { background: white; border-radius: 12px; width: 100%; max-width: 560px; max-height: 85dvh; display: flex; flex-direction: column; }
+        #kayitPencere .bas { padding: 14px 16px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; font-weight: bold; }
+        #kayitListe { overflow-y: auto; padding: 0 16px 12px; font-size: 0.85rem; }
+        #kayitListe .k { padding: 9px 0; border-bottom: 1px solid #f0f0f0; }
+        #kayitListe .k small { color: #777; }
+
+        #mesajlar { flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 10px; }
+        .mesaj { padding: 8px 12px; border-radius: 12px; max-width: 85%; box-shadow: 0 1px 1px rgba(0,0,0,0.1); position: relative; word-wrap: break-word; overflow-wrap: anywhere; }
+        .mesaj-metin { white-space: pre-wrap; }
+        .mesaj-sag { align-self: flex-end; background-color: #dcf8c6; border-bottom-right-radius: 2px; }
+        .mesaj-sol { align-self: flex-start; background-color: white; border-bottom-left-radius: 2px; }
+        .mesaj-ozel { border: 2px solid #34b7f1 !important; }
+        .zaman-bar { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 4px; }
+        .zaman { font-size: 0.6rem; color: #888; }
+        .tik-isareti { font-size: 0.8rem; color: #888; font-weight: bold; }
+        .tik-isareti.mavi { color: #34b7f1; }
+        .input-konteynir { background: #f0f0f0; padding: 10px; border-top: 1px solid #ccc; flex-shrink: 0; }
+        .satir { display: flex; align-items: flex-end; gap: 5px; margin-bottom: 8px; }
+        #isim { width: 75px; padding: 12px; border-radius: 8px; border: 1px solid #bbb; font-size: 16px; }
+        #mesajInput { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 20px; border: 1px solid #bbb; font-size: 16px; outline: none; resize: none; max-height: 120px; background: white; }
+        #gonderBtn { width: 100%; padding: 14px; border-radius: 8px; background: #25d366; color: white; border: none; font-weight: bold; font-size: 1.1rem; cursor: pointer; }
+        #toast { position: fixed; bottom: 120px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: white; padding: 10px 16px; border-radius: 20px; font-size: 0.9rem; display: none; z-index: 1100; }
+    </style>
+</head>
+<body>
+
+    <!-- ========== GİRİŞ EKRANI ========== -->
+    <div id="girisEkrani">
+        <div class="giris-kutu">
+            <h2>💬 Mega Sohbet</h2>
+            <p class="alt">Devam etmek için giriş yap</p>
+            <div class="giris-sekme">
+                <button id="sekmeGiris" class="aktif">Giriş Yap</button>
+                <button id="sekmeKayit">Kayıt Ol</button>
+            </div>
+            <input type="text" id="kayitIsim" placeholder="Görünecek adın" maxlength="30" style="display:none">
+            <input type="email" id="girisEmail" placeholder="E-posta" autocomplete="email">
+            <input type="password" id="girisSifre" placeholder="Şifre (en az 6 karakter)" autocomplete="current-password">
+            <div id="girisHata"></div>
+            <button class="ana-btn" id="girisBtn">GİRİŞ YAP</button>
+            <span id="sifremiUnuttum">Şifremi unuttum</span>
+        </div>
+    </div>
+
+    <!-- ========== UYGULAMA ========== -->
+    <div id="uygulama">
+        <div class="ust-bar">
+            <div class="oda-bilgi">
+                <span id="odaBaslik" ondblclick="baslikDegistir()" title="Değiştirmek için çift tıkla">Sohbet Odası</span>
+                <span id="onlineSayisi" onclick="onlineListesiAc(event)">Yükleniyor...</span>
+            </div>
+            <div class="ust-butonlar">
+                <button onclick="aramaAcKapat(event)" title="Mesajlarda ara">🔍</button>
+                <button onclick="ayarlariAcKapat(event)" title="Ayarlar">⚙️</button>
+            </div>
+        </div>
+
+        <div id="aramaBar">
+            <input type="search" id="aramaInput" placeholder="Mesaj, isim veya dosya ara..." autocomplete="off">
+            <span id="aramaSonuc"></span>
+            <button id="aramaTemizle" title="Temizle">✕</button>
+        </div>
+
+        <div id="ozelModBar">
+            <span id="ozelHedefIsim"></span>
+            <strong style="cursor:pointer" onclick="ozelModKapat()">✕ Kapat</strong>
+        </div>
+
+        <div id="mesajlar"></div>
+        <div id="yaziyorDurumu" style="font-size: 0.8rem; color: #075e54; padding: 2px 15px; height: 20px;"></div>
+
+        <div class="input-konteynir">
+            <div class="satir">
+                <input type="text" id="isim" placeholder="Ad" maxlength="30" title="Görünen adın">
+                <textarea id="mesajInput" rows="1" placeholder="Mesaj yazın..." oninput="autoGrow(this)"></textarea>
+                <label style="background:#6c757d; color:white; padding:10px; border-radius:50%; cursor:pointer;" for="dosyaInput">📎</label>
+                <input type="file" id="dosyaInput" style="display:none" onchange="dosyaGonder(this)">
+            </div>
+            <button id="gonderBtn" onclick="mesajGonder()">GÖNDER</button>
+        </div>
+    </div>
+
+    <div id="onlineMenu" class="modal-menu">
+        <div style="font-weight:bold; border-bottom:1px solid #eee; margin-bottom:10px;">KULLANICI REHBERİ</div>
+        <ul id="onlineListe" style="list-style:none; padding:0; margin:0; max-height:300px; overflow-y:auto;"></ul>
+    </div>
+
+    <div id="ayarlarMenu" class="modal-menu">
+        <div id="hesapBilgi"></div>
+        <div class="menu-satir"><span>🔊 Ses</span> <input type="checkbox" id="sesToggle" checked></div>
+        <div class="menu-satir"><span>⌨️ Enter ile gönder</span> <input type="checkbox" id="enterToggle" checked></div>
+        <button class="menu-btn" style="background:#6c757d;" onclick="cikisYap()">🚪 ÇIKIŞ YAP</button>
+
+        <div id="adminBolum">
+            <div class="menu-baslik">🛡️ ADMİN</div>
+            <button class="menu-btn" style="background:#6f42c1;" onclick="girisKayitlariniAc()">👥 GİRİŞ KAYITLARI</button>
+            <button class="menu-btn" style="background:#0275d8;" onclick="tumVerileriYedekle()">💾 TÜM VERİLERİ YEDEKLE</button>
+            <button class="menu-btn" style="background:#28a745;" onclick="document.getElementById('yedekInput').click()">📂 YEDEKTEN GERİ YÜKLE</button>
+            <input type="file" id="yedekInput" accept=".json,application/json" style="display:none" onchange="yedektenGeriYukle(this)">
+            <button class="menu-btn" style="background:#fd7e14;" onclick="eskiKayitlariTemizle()">🧹 ESKİ KULLANICI KAYITLARINI TEMİZLE</button>
+            <button class="menu-btn" style="background:#dc3545;" onclick="gecmisiTemizle()">SIFIRLA</button>
+        </div>
+    </div>
+
+    <div id="kayitPencere">
+        <div class="ic">
+            <div class="bas"><span>👥 Son Girişler</span><span style="cursor:pointer" onclick="document.getElementById('kayitPencere').style.display='none'">✕</span></div>
+            <div id="kayitListe"></div>
+        </div>
+    </div>
+
+    <div id="toast"></div>
+
+    <audio id="bildirimSesi" src="https://assets.mixkit.co/active_storage/sfx/2354/2354-preview.mp3" preload="auto"></audio>
+    <audio id="onlineSesi" src="https://assets.mixkit.co/active_storage/sfx/1114/1114-preview.mp3" preload="auto"></audio>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, push, onValue, set, get, remove, onDisconnect, update, serverTimestamp, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+        import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut, updateProfile, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBLw-VHLrcsfyZ9H_URlSiYzypFz-pi0nk",
+            authDomain: "message-2307c.firebaseapp.com",
+            databaseURL: "https://message-2307c-default-rtdb.firebaseio.com",
+            projectId: "message-2307c",
+            storageBucket: "message-2307c.firebasestorage.app",
+            messagingSenderId: "1087543863336",
+            appId: "1:1087543863336:web:8c3af87e455a26c96e6d1d",
+            measurementId: "G-DVW4KPBYSP"
+        };
+
+        // ⚠️ ADMİN E-POSTASI: kendi admin e-postanı küçük harflerle buraya yaz
+        // (Firebase veritabanı kurallarındaki adresle aynı olmalı)
+        const ADMIN_EMAIL = "ADMIN_EPOSTANIZ";
+
+        const ONLINE_SURE = 75 * 1000;      // 75 sn içinde sinyal vermeyen "çevrimdışı" sayılır
+        const NABIZ_ARALIK = 30 * 1000;     // 30 sn'de bir "buradayım" sinyali
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const auth = getAuth(app);
+        setPersistence(auth, browserLocalPersistence).catch(()=>{});
+        const SIFRE_ANAHTARI = "MegaSohbetGizliKey123";
+
+        const $ = (id) => document.getElementById(id);
+
+        let kullanici = null;     // Firebase Auth kullanıcısı
+        let benimID = null;       // = kullanici.uid
+        let benAdmin = false;
+        let aliciID = null;
+        let tumVeri = {};
+        let aramaQ = "";
+        let ilkYukleme = true;
+        let sessizYukleme = false;
+        let sunucuFark = 0;       // sunucu saati - yerel saat
+        const bilinenMesajlar = new Set();
+        const okunduGonderildi = new Set();
+        const cozCache = {};
+
+        // ---------- Yardımcılar ----------
+        const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+        const regexEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const guvenliVeri = (u) => (typeof u === 'string' && u.startsWith('data:')) ? u : '#';
+        const kucuk = (s) => String(s ?? "").toLocaleLowerCase('tr');
+        const simdi = () => Date.now() + sunucuFark;
+
+        const sifrele = (m) => CryptoJS.AES.encrypt(m, SIFRE_ANAHTARI).toString();
+        const sifreCoz = (s) => { try { return CryptoJS.AES.decrypt(s, SIFRE_ANAHTARI).toString(CryptoJS.enc.Utf8) || "---"; } catch(e) { return "---"; } };
+        const metinGetir = (key, m) => (cozCache[key] ??= sifreCoz(m.metin));
+
+        const vurgula = (metin) => {
+            const guvenli = esc(metin);
+            if (!aramaQ) return guvenli;
+            return guvenli.replace(new RegExp(regexEsc(esc(aramaQ)), 'gi'), (x) => `<mark>${x}</mark>`);
+        };
+
+        const toast = (msg) => { const t = $('toast'); t.innerText = msg; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', 2500); };
+        const sesCal = (id) => { if ($('sesToggle').checked) { const a = $(id); a.currentTime = 0; a.play().catch(()=>{}); } };
+        window.autoGrow = (e) => { e.style.height = "45px"; e.style.height = (e.scrollHeight) + "px"; };
+
+        // =====================================================
+        //                    GİRİŞ / KAYIT
+        // =====================================================
+        let kayitModu = false;
+        const sekmeAyarla = (kayit) => {
+            kayitModu = kayit;
+            $('sekmeGiris').classList.toggle('aktif', !kayit);
+            $('sekmeKayit').classList.toggle('aktif', kayit);
+            $('kayitIsim').style.display = kayit ? 'block' : 'none';
+            $('girisBtn').innerText = kayit ? 'KAYIT OL' : 'GİRİŞ YAP';
+            $('girisSifre').autocomplete = kayit ? 'new-password' : 'current-password';
+            $('girisHata').innerText = '';
+        };
+        $('sekmeGiris').onclick = () => sekmeAyarla(false);
+        $('sekmeKayit').onclick = () => sekmeAyarla(true);
+
+        const hataMesaji = (kod) => ({
+            'auth/invalid-email': 'E-posta adresi geçersiz.',
+            'auth/invalid-credential': 'E-posta veya şifre hatalı.',
+            'auth/wrong-password': 'E-posta veya şifre hatalı.',
+            'auth/user-not-found': 'Bu e-postayla kayıtlı kullanıcı yok.',
+            'auth/email-already-in-use': 'Bu e-posta zaten kayıtlı. Giriş yapmayı dene.',
+            'auth/weak-password': 'Şifre en az 6 karakter olmalı.',
+            'auth/too-many-requests': 'Çok fazla deneme yapıldı. Biraz sonra tekrar dene.',
+            'auth/network-request-failed': 'İnternet bağlantısı yok.',
+            'auth/operation-not-allowed': 'Firebase konsolunda E-posta/Şifre girişi açık değil.',
+            'auth/configuration-not-found': 'Firebase Authentication bu projede henüz etkinleştirilmemiş (Authentication → Başlayın → E-posta/Şifre).'
+        }[kod] || 'Bir hata oluştu: ' + kod);
+
+        const girisYap = async () => {
+            const email = $('girisEmail').value.trim();
+            const sifre = $('girisSifre').value;
+            const isim = $('kayitIsim').value.trim();
+            if (!email || !sifre) { $('girisHata').innerText = 'E-posta ve şifre gerekli.'; return; }
+            if (kayitModu && !isim) { $('girisHata').innerText = 'Görünecek adını yaz.'; return; }
+            $('girisBtn').disabled = true; $('girisHata').innerText = '';
+            try {
+                if (kayitModu) {
+                    const c = await createUserWithEmailAndPassword(auth, email, sifre);
+                    await updateProfile(c.user, { displayName: isim.slice(0, 30) });
+                    localStorage.setItem('sohbetIsmi', isim.slice(0, 30));
+                } else {
+                    await signInWithEmailAndPassword(auth, email, sifre);
+                }
+            } catch (e) {
+                $('girisHata').innerText = hataMesaji(e.code);
+            } finally {
+                $('girisBtn').disabled = false;
+            }
+        };
+        $('girisBtn').onclick = girisYap;
+        ['girisEmail', 'girisSifre', 'kayitIsim'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') girisYap(); }));
+
+        $('sifremiUnuttum').onclick = async () => {
+            const email = $('girisEmail').value.trim() || prompt("Şifre sıfırlama bağlantısı gönderilecek e-posta:");
+            if (!email) return;
+            try { await sendPasswordResetEmail(auth, email); toast("📧 Sıfırlama bağlantısı gönderildi"); }
+            catch (e) { $('girisHata').innerText = hataMesaji(e.code); }
+        };
+
+        window.cikisYap = async () => {
+            if (!confirm("Çıkış yapılsın mı?")) return;
+            try { await remove(ref(db, 'online_kullanicilar/' + benimID)); } catch {}
+            await signOut(auth);
+            location.reload();   // tüm dinleyicileri temiz şekilde kapatır
+        };
+
+        let basladi = false;
+        onAuthStateChanged(auth, (u) => {
+            if (!u) {
+                $('girisEkrani').style.display = 'flex';
+                $('uygulama').style.display = 'none';
+                return;
+            }
+            kullanici = u;
+            benimID = u.uid;
+            benAdmin = (u.email || '').toLowerCase() === ADMIN_EMAIL.toLowerCase();
+            $('girisEkrani').style.display = 'none';
+            $('uygulama').style.display = 'flex';
+            $('adminBolum').style.display = benAdmin ? 'block' : 'none';
+            $('hesapBilgi').innerHTML = `👤 ${esc(u.email)}${benAdmin ? ' <b style="color:#6f42c1">(Admin)</b>' : ''}`;
+            const kIsim = localStorage.getItem('sohbetIsmi') || u.displayName || (u.email || '').split('@')[0];
+            $('isim').value = kIsim;
+            if (!basladi) { basladi = true; uygulamayiBaslat(); girisKaydet(); }
+        });
+
+        // Her girişte kim / ne zaman / IP kaydı (sadece admin okuyabilir)
+        const girisKaydet = async () => {
+            if (sessionStorage.getItem('girisKaydedildi') === benimID) return;  // aynı oturumda tekrar yazma
+            sessionStorage.setItem('girisKaydedildi', benimID);
+            let ipBilgi = {};
+            try {
+                const r = await fetch('https://ipapi.co/json/');
+                if (r.ok) { const j = await r.json(); ipBilgi = { ip: j.ip || '', sehir: j.city || '', ulke: j.country_name || '' }; }
+            } catch {}
+            push(ref(db, 'giris_kayitlari'), {
+                uid: benimID, email: kullanici.email || '', isim: $('isim').value || '',
+                zaman: serverTimestamp(), cihaz: navigator.userAgent.slice(0, 150), ...ipBilgi
+            }).catch(()=>{});
+        };
+
+        // =====================================================
+        //                    ANA UYGULAMA
+        // =====================================================
+        function uygulamayiBaslat() {
+            onValue(ref(db, '.info/serverTimeOffset'), (s) => { sunucuFark = s.val() || 0; });
+
+            // ---------- Online durumu (nabız sistemi) ----------
+            const onlineRef = ref(db, 'online_kullanicilar/' + benimID);
+            const durumYaz = () => {
+                const i = ($('isim').value || "Anonim").trim().slice(0, 30);
+                localStorage.setItem('sohbetIsmi', i);
+                set(onlineRef, { isim: i, id: benimID, son: serverTimestamp() }).catch(()=>{});
+                set(ref(db, 'tum_kullanicilar/' + benimID), { isim: i, id: benimID, v: 2 }).catch(()=>{});
+            };
+            onValue(ref(db, '.info/connected'), (s) => {
+                if (s.val() === true) {
+                    onDisconnect(onlineRef).remove().then(durumYaz);
+                }
+            });
+            setInterval(() => { if (!document.hidden) update(onlineRef, { son: serverTimestamp() }).catch(()=>{}); }, NABIZ_ARALIK);
+            document.addEventListener('visibilitychange', () => { if (!document.hidden) update(onlineRef, { son: serverTimestamp() }).catch(()=>{}); });
+            $('isim').addEventListener('change', durumYaz);
+
+            // ---------- Rehber ----------
+            let hepsiKullanici = {}, onlineHam = {}, oncekiAktif = null;
+            const aktifMi = (u) => u && typeof u.son === 'number' && (simdi() - u.son) < ONLINE_SURE;
+
+            const rehberCiz = () => {
+                const aktifler = new Set(Object.keys(onlineHam).filter(id => aktifMi(onlineHam[id])));
+                aktifler.add(benimID);  // kendim her zaman aktifim
+
+                if (oncekiAktif && [...aktifler].some(id => !oncekiAktif.has(id))) sesCal('onlineSesi');
+                oncekiAktif = aktifler;
+
+                const ul = $('onlineListe');
+                ul.innerHTML = "";
+                // Sadece yeni sisteme (v:2) kayıtlı kullanıcılar listelenir; önce aktifler
+                const idler = Object.keys(hepsiKullanici).filter(id => hepsiKullanici[id]?.v === 2 || aktifler.has(id))
+                    .sort((a, b) => (aktifler.has(b) - aktifler.has(a)) || String(hepsiKullanici[a]?.isim).localeCompare(String(hepsiKullanici[b]?.isim), 'tr'));
+                for (const id of idler) {
+                    const li = document.createElement('li');
+                    const isim = hepsiKullanici[id]?.isim || "Anonim";
+                    li.textContent = `${aktifler.has(id) ? "🟢" : "⚪"} ${isim}${id === benimID ? ' (Ben)' : ''}`;
+                    li.addEventListener('click', () => ozelModAc(id, isim));
+                    ul.appendChild(li);
+                }
+                $('onlineSayisi').innerText = aktifler.size + " Aktif Kullanıcı";
+            };
+            onValue(ref(db, 'tum_kullanicilar'), (s) => { hepsiKullanici = s.val() || {}; rehberCiz(); });
+            onValue(ref(db, 'online_kullanicilar'), (s) => { onlineHam = s.val() || {}; rehberCiz(); });
+            setInterval(rehberCiz, 15000);   // süresi dolanlar listeden düşsün
+
+            // ---------- Mesajlar ----------
+            onValue(ref(db, 'mesajlar'), (snap) => {
+                tumVeri = snap.val() || {};
+                let yeniGeldi = false;
+                for (const key in tumVeri) {
+                    if (bilinenMesajlar.has(key)) continue;
+                    bilinenMesajlar.add(key);
+                    const m = tumVeri[key];
+                    if (!ilkYukleme && m.senderId !== benimID && (!m.aliciId || m.aliciId === benimID)) yeniGeldi = true;
+                }
+                if (yeniGeldi && !sessizYukleme) sesCal('bildirimSesi');
+                renderMesajlar();
+                ilkYukleme = false;
+            }, (err) => toast("Mesajlar okunamadı: " + err.message));
+
+            document.addEventListener('visibilitychange', () => { if (!document.hidden) renderMesajlar(); });
+
+            if (benAdmin) setTimeout(() => eskiOnlineTemizle(true).catch(()=>{}), 5000);
+        }
+
+        // ---------- Mesaj görünürlüğü ----------
+        const gorunurMu = (m) => {
+            if (!aliciID) return !m.aliciId;
+            return (m.senderId === aliciID && m.aliciId === benimID) || (m.senderId === benimID && m.aliciId === aliciID);
+        };
+        const aramaUyuyorMu = (key, m) => {
+            if (!aramaQ) return true;
+            const q = kucuk(aramaQ);
+            if (kucuk(m.kullanici).includes(q)) return true;
+            if (m.tip === 'metin') return kucuk(metinGetir(key, m)).includes(q);
+            return kucuk(m.dosyaAdi).includes(q);
+        };
+
+        // ---------- MESAJLARI EKRANA BASAN TEK FONKSİYON ----------
+        const renderMesajlar = () => {
+            const container = $('mesajlar');
+            const enAltta = container.scrollHeight - container.scrollTop - container.clientHeight < 80;
+            container.innerHTML = "";
+            let toplam = 0, eslesen = 0;
+
+            Object.keys(tumVeri).forEach(key => {
+                const m = tumVeri[key];
+                if (!m || !gorunurMu(m)) return;
+                toplam++;
+                if (!aramaUyuyorMu(key, m)) return;
+                eslesen++;
+
+                const bendenMi = m.senderId === benimID;
+                const herkeseMi = !m.aliciId;
+                const div = document.createElement('div');
+                div.className = `mesaj ${bendenMi ? 'mesaj-sag' : 'mesaj-sol'} ${!herkeseMi ? 'mesaj-ozel' : ''}`;
+
+                let html = `<strong>${vurgula(m.kullanici || "Anonim")}${!herkeseMi ? ' 🔒' : ''}</strong>`;
+                if (m.tip === 'metin') html += `<div class="mesaj-metin">${vurgula(metinGetir(key, m))}</div>`;
+                else if (m.tip === 'gorsel') html += `<img src="${esc(guvenliVeri(m.veri))}" alt="${esc(m.dosyaAdi)}" style="max-width:100%; border-radius:8px; display:block; margin-top:5px; cursor:pointer;">`;
+                else html += `<a href="${esc(guvenliVeri(m.veri))}" download="${esc(m.dosyaAdi)}" style="display:block; margin-top:5px; color:#0275d8;">📄 ${vurgula(m.dosyaAdi)}</a>`;
+
+                const tik = m.okundu ? '<span class="tik-isareti mavi">✓✓</span>' : '<span class="tik-isareti">✓</span>';
+                html += `<div class="zaman-bar"><span class="zaman">${esc(m.zaman)}</span>${bendenMi ? tik : ''}</div>`;
+                div.innerHTML = html;
+
+                const img = div.querySelector('img');
+                if (img) img.addEventListener('click', () => { const w = window.open(); if (w) w.document.write(`<img src="${img.src}" style="max-width:100%">`); });
+
+                container.appendChild(div);
+
+                if (!bendenMi && !m.okundu && !document.hidden && !okunduGonderildi.has(key)) {
+                    okunduGonderildi.add(key);
+                    set(ref(db, 'mesajlar/' + key + '/okundu'), true).catch(()=>{});
+                }
+            });
+
+            if (aramaQ) {
+                $('aramaSonuc').innerText = `${eslesen} / ${toplam}`;
+                if (eslesen === 0) container.innerHTML = `<div class="bos-sonuc">"${esc(aramaQ)}" için sonuç bulunamadı</div>`;
+            } else {
+                $('aramaSonuc').innerText = "";
+                if (enAltta || ilkYukleme) container.scrollTop = container.scrollHeight;
+            }
+        };
+
+        // ---------- Mesaj Gönder ----------
+        const zamanDamgasi = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+        window.mesajGonder = () => {
+            const inp = $('mesajInput');
+            if (inp.value.trim() === "" || !benimID) return;
+            push(ref(db, 'mesajlar'), {
+                senderId: benimID, aliciId: aliciID, kullanici: ($('isim').value || "Anonim").trim().slice(0, 30),
+                metin: sifrele(inp.value), tip: 'metin', zaman: zamanDamgasi(), ts: Date.now(), okundu: false
+            }).catch(e => toast("Gönderilemedi: " + e.message));
+            inp.value = ''; inp.style.height = "45px";
+            $('mesajlar').scrollTop = $('mesajlar').scrollHeight;
+        };
+
+        window.dosyaGonder = (input) => {
+            const file = input.files[0];
+            if (!file) return;
+            if (file.size > 2*1024*1024) { alert("Max 2MB!"); input.value = ""; return; }
+            if (confirm(`${aliciID ? 'ÖZEL' : 'GENEL'} gönderilsin mi?`)) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    push(ref(db, 'mesajlar'), {
+                        senderId: benimID, aliciId: aliciID, kullanici: ($('isim').value || "Anonim").trim().slice(0, 30),
+                        veri: e.target.result, dosyaAdi: file.name, tip: file.type.startsWith('image/') ? 'gorsel' : 'dosya',
+                        zaman: zamanDamgasi(), ts: Date.now(), okundu: false
+                    }).catch(err => toast("Gönderilemedi: " + err.message));
+                };
+                reader.readAsDataURL(file);
+            }
+            input.value = "";
+        };
+
+        // ---------- ARAMA ----------
+        let aramaZaman;
+        $('aramaInput').addEventListener('input', (e) => {
+            clearTimeout(aramaZaman);
+            aramaZaman = setTimeout(() => { aramaQ = e.target.value.trim(); renderMesajlar(); }, 150);
+        });
+        const aramaKapat = () => { $('aramaInput').value = ""; aramaQ = ""; $('aramaBar').classList.remove('acik'); renderMesajlar(); $('mesajlar').scrollTop = $('mesajlar').scrollHeight; };
+        $('aramaTemizle').addEventListener('click', aramaKapat);
+        $('aramaInput').addEventListener('keydown', (e) => { if (e.key === 'Escape') aramaKapat(); });
+        window.aramaAcKapat = (e) => {
+            e.stopPropagation();
+            const bar = $('aramaBar');
+            if (bar.classList.contains('acik')) aramaKapat();
+            else { bar.classList.add('acik'); $('aramaInput').focus(); }
+        };
+
+        // =====================================================
+        //                 ADMİN İŞLEMLERİ
+        // =====================================================
+        const adminMi = () => { if (!benAdmin) { alert("Bu işlem sadece admin içindir."); return false; } return true; };
+
+        // ---------- YEDEKLEME ----------
+        window.tumVerileriYedekle = async () => {
+            if (!adminMi()) return;
+            try {
+                toast("Yedek hazırlanıyor...");
+                const [msjS, tumS, onS] = await Promise.all([
+                    get(ref(db, 'mesajlar')), get(ref(db, 'tum_kullanicilar')), get(ref(db, 'online_kullanicilar'))
+                ]);
+                const mesajlar = msjS.val() || {};
+                for (const k in mesajlar) if (mesajlar[k]?.tip === 'metin') mesajlar[k].metin_acik = sifreCoz(mesajlar[k].metin);
+                const yedek = {
+                    uygulama: "Mega Sohbet Pro", surum: "V27", yedekTarihi: new Date().toISOString(),
+                    yedekleyen: { id: benimID },
+                    sayilar: { mesaj: Object.keys(mesajlar).length, kullanici: Object.keys(tumS.val() || {}).length },
+                    veri: { mesajlar, tum_kullanicilar: tumS.val() || {}, online_kullanicilar: onS.val() || {} }
+                };
+                const blob = new Blob([JSON.stringify(yedek, null, 2)], { type: 'application/json' });
+                const d = new Date(), p = (n) => String(n).padStart(2, '0');
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `sohbet-yedek-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}.json`;
+                document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+                toast(`✅ Yedek indirildi (${yedek.sayilar.mesaj} mesaj)`);
+            } catch (err) { console.error(err); alert("Yedekleme başarısız: " + err.message); }
+        };
+
+        // ---------- GERİ YÜKLEME ----------
+        window.yedektenGeriYukle = (input) => {
+            const file = input.files[0];
+            input.value = "";
+            if (!file || !adminMi()) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                let yedek;
+                try { yedek = JSON.parse(e.target.result); }
+                catch { alert("Dosya okunamadı: geçerli bir JSON değil."); return; }
+
+                const v = yedek?.veri;
+                if (!v || typeof v.mesajlar !== 'object' || v.mesajlar === null) { alert("Bu dosya Mega Sohbet yedeği gibi görünmüyor."); return; }
+
+                const mesajlar = {};
+                for (const [k, m] of Object.entries(v.mesajlar)) {
+                    if (!m || typeof m !== 'object' || /[.#$\[\]\/]/.test(k)) continue;
+                    if (!['metin', 'gorsel', 'dosya'].includes(m.tip)) continue;
+                    const { metin_acik, ...temiz } = m;
+                    if (temiz.tip !== 'metin' && !String(temiz.veri || '').startsWith('data:')) continue;
+                    mesajlar[k] = temiz;
+                }
+                const kullanicilar = {};
+                for (const [k, u] of Object.entries(v.tum_kullanicilar || {})) {
+                    if (u && typeof u === 'object' && !/[.#$\[\]\/]/.test(k)) kullanicilar[k] = { isim: String(u.isim || "Anonim").slice(0, 30), id: k, ...(u.v ? { v: u.v } : {}) };
+                }
+
+                const adet = Object.keys(mesajlar).length;
+                const tarih = yedek.yedekTarihi ? new Date(yedek.yedekTarihi).toLocaleString('tr-TR') : "bilinmiyor";
+                if (adet === 0) { alert("Yedekte geri yüklenecek mesaj yok."); return; }
+
+                const birlestir = confirm(`Yedek tarihi: ${tarih}\n${adet} mesaj, ${Object.keys(kullanicilar).length} kullanıcı\n\nTAMAM = Birleştir (mevcut mesajlar korunur, eksikler eklenir)\nİPTAL = Başka seçenek`);
+                let degistir = false;
+                if (!birlestir) {
+                    degistir = confirm("Mevcut TÜM mesajlar silinip yerine yedektekiler yazılsın mı?\n(Bu işlem herkes için geçerli, geri alınamaz.)\n\nİPTAL = hiçbir şey yapma");
+                    if (!degistir) return;
+                }
+                try {
+                    toast("Geri yükleniyor...");
+                    sessizYukleme = true;
+                    if (degistir) await set(ref(db, 'mesajlar'), mesajlar);
+                    else await update(ref(db, 'mesajlar'), mesajlar);
+                    if (Object.keys(kullanicilar).length) await update(ref(db, 'tum_kullanicilar'), kullanicilar);
+                    toast(`✅ ${adet} mesaj geri yüklendi`);
+                } catch (err) { console.error(err); alert("Geri yükleme başarısız: " + err.message); }
+                finally { setTimeout(() => { sessizYukleme = false; }, 1500); $('ayarlarMenu').style.display = 'none'; }
+            };
+            reader.readAsText(file);
+        };
+
+        // ---------- SIFIRLA ----------
+        window.gecmisiTemizle = () => {
+            if (!adminMi()) return;
+            if (confirm("Tüm mesajlar herkes için SİLİNECEK. (Öncesinde 💾 Yedekle ile yedek almanı öneririm.) Devam?") && confirm("Emin misin? Bu işlem geri alınamaz."))
+                remove(ref(db, 'mesajlar')).then(() => toast("Mesajlar silindi")).catch(e => alert("Silinemedi: " + e.message));
+        };
+
+        // ---------- Eski / hayalet online kayıtlarını sil ----------
+        const eskiOnlineTemizle = async (sessiz = false) => {
+            const s = await get(ref(db, 'online_kullanicilar'));
+            const silinecek = {};
+            const veri = s.val() || {};
+            for (const id in veri) {
+                const u = veri[id];
+                if (id !== benimID && !(u && typeof u.son === 'number' && simdi() - u.son < ONLINE_SURE)) silinecek[id] = null;
+            }
+            const n = Object.keys(silinecek).length;
+            if (n) await update(ref(db, 'online_kullanicilar'), silinecek);
+            if (!sessiz) toast(`🧹 ${n} hayalet online kaydı silindi`);
+            return n;
+        };
+
+        window.eskiKayitlariTemizle = async () => {
+            if (!adminMi()) return;
+            try {
+                const n1 = await eskiOnlineTemizle(true);
+                const s = await get(ref(db, 'tum_kullanicilar'));
+                const veri = s.val() || {};
+                const eskiler = Object.keys(veri).filter(id => veri[id]?.v !== 2);
+                let n2 = 0;
+                if (eskiler.length && confirm(`Girişsiz eski sürümden kalan ${eskiler.length} kullanıcı kaydı rehberden silinsin mi?\n(Mesajlar silinmez.)`)) {
+                    const sil = {}; eskiler.forEach(id => sil[id] = null);
+                    await update(ref(db, 'tum_kullanicilar'), sil);
+                    n2 = eskiler.length;
+                }
+                toast(`🧹 ${n1} hayalet online, ${n2} eski rehber kaydı silindi`);
+            } catch (e) { alert("Temizlik başarısız: " + e.message); }
+        };
+
+        // ---------- Giriş kayıtları ----------
+        window.girisKayitlariniAc = async () => {
+            if (!adminMi()) return;
+            $('ayarlarMenu').style.display = 'none';
+            $('kayitPencere').style.display = 'flex';
+            $('kayitListe').innerHTML = '<div class="k">Yükleniyor...</div>';
+            try {
+                const s = await get(query(ref(db, 'giris_kayitlari'), limitToLast(200)));
+                const liste = Object.values(s.val() || {}).sort((a, b) => (b.zaman || 0) - (a.zaman || 0));
+                if (!liste.length) { $('kayitListe').innerHTML = '<div class="k">Henüz kayıt yok.</div>'; return; }
+                $('kayitListe').innerHTML = liste.map(k => `
+                    <div class="k">
+                        <b>${esc(k.isim || '-')}</b> · ${esc(k.email)}<br>
+                        <small>🕒 ${k.zaman ? new Date(k.zaman).toLocaleString('tr-TR') : '-'}
+                        · 🌐 ${esc(k.ip || 'IP yok')}${k.sehir ? ' · 📍 ' + esc(k.sehir) + ', ' + esc(k.ulke) : ''}</small>
+                    </div>`).join('');
+            } catch (e) { $('kayitListe').innerHTML = `<div class="k">Okunamadı: ${esc(e.message)}</div>`; }
+        };
+        $('kayitPencere').addEventListener('click', (e) => { if (e.target.id === 'kayitPencere') e.target.style.display = 'none'; });
+
+        // ---------- Modlar / Menüler ----------
+        window.ozelModAc = (id, isim) => {
+            aliciID = id;
+            $('ozelModBar').style.display = 'flex';
+            $('ozelHedefIsim').innerText = "🔒 " + isim;
+            $('onlineMenu').style.display = 'none';
+            ilkYukleme = true; renderMesajlar(); ilkYukleme = false;
+        };
+        window.ozelModKapat = () => { aliciID = null; $('ozelModBar').style.display = 'none'; ilkYukleme = true; renderMesajlar(); ilkYukleme = false; };
+        window.onlineListesiAc = (e) => { e.stopPropagation(); $('ayarlarMenu').style.display = 'none'; $('onlineMenu').style.display = 'block'; };
+        window.ayarlariAcKapat = (e) => { e.stopPropagation(); $('onlineMenu').style.display = 'none'; const m = $('ayarlarMenu'); m.style.display = m.style.display === 'block' ? 'none' : 'block'; };
+        ['onlineMenu', 'ayarlarMenu'].forEach(id => $(id).addEventListener('click', (e) => e.stopPropagation()));
+        window.onclick = () => { $('onlineMenu').style.display = 'none'; $('ayarlarMenu').style.display = 'none'; };
+
+        window.baslikDegistir = () => {
+            const yeni = prompt("Oda başlığı:", $('odaBaslik').innerText);
+            if (yeni && yeni.trim()) { $('odaBaslik').innerText = yeni.trim().slice(0, 40); localStorage.setItem('sohbetBaslik', yeni.trim().slice(0, 40)); }
+        };
+
+        ['sesToggle', 'enterToggle'].forEach(id => {
+            const kayit = localStorage.getItem(id);
+            if (kayit !== null) $(id).checked = kayit === '1';
+            $(id).addEventListener('change', () => localStorage.setItem(id, $(id).checked ? '1' : '0'));
+        });
+
+        $("mesajInput").addEventListener("keydown", (e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.isComposing && $('enterToggle').checked) { e.preventDefault(); mesajGonder(); }
+        });
+
+        const kBaslik = localStorage.getItem('sohbetBaslik');
+        if (kBaslik) $('odaBaslik').innerText = kBaslik;
+    </script>
+</body>
+</html>
