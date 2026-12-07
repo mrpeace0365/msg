@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Mega Sohbet Pro V27</title>
+    <title>Mega Sohbet Pro V28</title>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
     <link rel="icon" href="https://cdn-icons-png.flaticon.com/512/5968/5968771.png">
@@ -152,6 +152,7 @@
             <button class="menu-btn" style="background:#0275d8;" onclick="tumVerileriYedekle()">💾 TÜM VERİLERİ YEDEKLE</button>
             <button class="menu-btn" style="background:#28a745;" onclick="document.getElementById('yedekInput').click()">📂 YEDEKTEN GERİ YÜKLE</button>
             <input type="file" id="yedekInput" accept=".json,application/json" style="display:none" onchange="yedektenGeriYukle(this)">
+            <button class="menu-btn" style="background:#20c997;" onclick="ozelMesajlariTasi()">🔐 ESKİ ÖZEL MESAJLARI TAŞI</button>
             <button class="menu-btn" style="background:#fd7e14;" onclick="eskiKayitlariTemizle()">🧹 ESKİ KULLANICI KAYITLARINI TEMİZLE</button>
             <button class="menu-btn" style="background:#dc3545;" onclick="gecmisiTemizle()">SIFIRLA</button>
         </div>
@@ -204,7 +205,15 @@
         let benimID = null;       // = kullanici.uid
         let benAdmin = false;
         let aliciID = null;
-        let tumVeri = {};
+        let genelVeri = {};               // mesajlar/ (herkese açık)
+        const ozelVeri = {};              // ozel_mesajlar/<sohbetId>/ (sadece iki taraf + admin)
+        const ozelDinleyiciler = {};
+        let rehberYenile = () => {};
+        const sohbetIdOf = (a, b) => [a, b].sort().join('_');
+        const aktifSohbetId = () => aliciID ? sohbetIdOf(benimID, aliciID) : null;
+        const aktifVeri = () => aliciID ? (ozelVeri[aktifSohbetId()] || {}) : genelVeri;
+        const aktifYol = () => aliciID ? 'ozel_mesajlar/' + aktifSohbetId() : 'mesajlar';
+        const okunmamisSay = (id) => Object.values(ozelVeri[sohbetIdOf(benimID, id)] || {}).filter(m => m && m.aliciId === benimID && !m.okundu).length;
         let aramaQ = "";
         let ilkYukleme = true;
         let sessizYukleme = false;
@@ -389,40 +398,84 @@
                 for (const id of idler) {
                     const li = document.createElement('li');
                     const isim = hepsiKullanici[id]?.isim || "Anonim";
-                    li.textContent = `${aktifler.has(id) ? "🟢" : "⚪"} ${isim}${id === benimID ? ' (Ben)' : ''}`;
+                    const okunmamis = id === benimID ? 0 : okunmamisSay(id);
+                    li.textContent = `${aktifler.has(id) ? "🟢" : "⚪"} ${isim}${id === benimID ? ' (Ben)' : ''}${okunmamis ? `  🔴 ${okunmamis}` : ''}`;
+                    if (okunmamis) li.style.fontWeight = 'bold';
                     li.addEventListener('click', () => ozelModAc(id, isim));
                     ul.appendChild(li);
                 }
-                $('onlineSayisi').innerText = aktifler.size + " Aktif Kullanıcı";
+                const toplamOkunmamis = Object.keys(hepsiKullanici).reduce((t, id) => t + (id === benimID ? 0 : okunmamisSay(id)), 0);
+                $('onlineSayisi').innerText = aktifler.size + " Aktif Kullanıcı" + (toplamOkunmamis ? ` · 🔴 ${toplamOkunmamis} yeni özel mesaj` : '');
             };
+            rehberYenile = rehberCiz;
             onValue(ref(db, 'tum_kullanicilar'), (s) => { hepsiKullanici = s.val() || {}; rehberCiz(); });
             onValue(ref(db, 'online_kullanicilar'), (s) => { onlineHam = s.val() || {}; rehberCiz(); });
             setInterval(rehberCiz, 15000);   // süresi dolanlar listeden düşsün
 
             // ---------- Mesajlar ----------
+            let genelIlk = true, tasimaUyarisi = false;
             onValue(ref(db, 'mesajlar'), (snap) => {
-                tumVeri = snap.val() || {};
-                let yeniGeldi = false;
-                for (const key in tumVeri) {
-                    if (bilinenMesajlar.has(key)) continue;
-                    bilinenMesajlar.add(key);
-                    const m = tumVeri[key];
-                    if (!ilkYukleme && m.senderId !== benimID && (!m.aliciId || m.aliciId === benimID)) yeniGeldi = true;
+                genelVeri = snap.val() || {};
+                if (yeniMesajVarMi(genelVeri, genelIlk) && !sessizYukleme) sesCal('bildirimSesi');
+                genelIlk = false;
+                if (!aliciID) { renderMesajlar(); ilkYukleme = false; }
+                // Admin'e: eski yapıda kalmış özel mesaj varsa hatırlat
+                if (benAdmin && !tasimaUyarisi) {
+                    const n = Object.values(genelVeri).filter(m => m && m.aliciId).length;
+                    if (n) { tasimaUyarisi = true; setTimeout(() => toast(`🔐 Taşınmamış ${n} eski özel mesaj var (⚙️ → Admin)`), 1500); }
                 }
-                if (yeniGeldi && !sessizYukleme) sesCal('bildirimSesi');
-                renderMesajlar();
-                ilkYukleme = false;
             }, (err) => toast("Mesajlar okunamadı: " + err.message));
+
+            // Benim dahil olduğum özel konuşmaların listesi → her birini ayrı dinle
+            onValue(ref(db, 'ozel_kutular/' + benimID), (s) => {
+                Object.keys(s.val() || {}).forEach(ozelDinle);
+                rehberCiz();
+            });
 
             document.addEventListener('visibilitychange', () => { if (!document.hidden) renderMesajlar(); });
 
             if (benAdmin) setTimeout(() => eskiOnlineTemizle(true).catch(()=>{}), 5000);
         }
 
-        // ---------- Mesaj görünürlüğü ----------
-        const gorunurMu = (m) => {
-            if (!aliciID) return !m.aliciId;
-            return (m.senderId === aliciID && m.aliciId === benimID) || (m.senderId === benimID && m.aliciId === aliciID);
+        // ---------- Yeni mesaj tespiti ----------
+        const yeniMesajVarMi = (veri, ilk) => {
+            let yeni = false;
+            for (const key in veri) {
+                if (bilinenMesajlar.has(key)) continue;
+                bilinenMesajlar.add(key);
+                if (!ilk && veri[key]?.senderId !== benimID) yeni = true;
+            }
+            return yeni;
+        };
+
+        // ---------- Bir özel konuşmayı dinle ----------
+        const ozelDinle = (sid) => {
+            if (ozelDinleyiciler[sid]) return;
+            let ilk = true;
+            ozelDinleyiciler[sid] = onValue(ref(db, 'ozel_mesajlar/' + sid), (s) => {
+                ozelVeri[sid] = s.val() || {};
+                if (yeniMesajVarMi(ozelVeri[sid], ilk) && !sessizYukleme) {
+                    sesCal('bildirimSesi');
+                    if (sid !== aktifSohbetId()) toast("🔒 Yeni özel mesaj");
+                }
+                ilk = false;
+                rehberYenile();
+                if (sid === aktifSohbetId()) renderMesajlar();
+            }, (err) => console.warn("Özel konuşma okunamadı:", sid, err.message));
+        };
+
+        // ---------- Mesaj yaz (genel ya da özel) ----------
+        const mesajYaz = (veri) => {
+            if (!aliciID) return push(ref(db, 'mesajlar'), veri);
+            const sid = aktifSohbetId();
+            ozelDinle(sid);
+            const key = push(ref(db, 'ozel_mesajlar/' + sid)).key;
+            // Tek seferde: mesaj + iki tarafın konuşma listesi
+            return update(ref(db), {
+                ['ozel_mesajlar/' + sid + '/' + key]: { ...veri, aliciId: aliciID },
+                ['ozel_kutular/' + benimID + '/' + sid]: { karsi: aliciID, son: serverTimestamp() },
+                ['ozel_kutular/' + aliciID + '/' + sid]: { karsi: benimID, son: serverTimestamp() }
+            });
         };
         const aramaUyuyorMu = (key, m) => {
             if (!aramaQ) return true;
@@ -439,15 +492,18 @@
             container.innerHTML = "";
             let toplam = 0, eslesen = 0;
 
-            Object.keys(tumVeri).forEach(key => {
-                const m = tumVeri[key];
-                if (!m || !gorunurMu(m)) return;
+            const veri = aktifVeri();
+            const yol = aktifYol();
+            Object.keys(veri).forEach(key => {
+                const m = veri[key];
+                if (!m) return;
+                if (!aliciID && m.aliciId) return;   // taşınmamış eski özel mesajlar genelde gösterilmez
                 toplam++;
                 if (!aramaUyuyorMu(key, m)) return;
                 eslesen++;
 
                 const bendenMi = m.senderId === benimID;
-                const herkeseMi = !m.aliciId;
+                const herkeseMi = !aliciID;
                 const div = document.createElement('div');
                 div.className = `mesaj ${bendenMi ? 'mesaj-sag' : 'mesaj-sol'} ${!herkeseMi ? 'mesaj-ozel' : ''}`;
 
@@ -467,7 +523,7 @@
 
                 if (!bendenMi && !m.okundu && !document.hidden && !okunduGonderildi.has(key)) {
                     okunduGonderildi.add(key);
-                    set(ref(db, 'mesajlar/' + key + '/okundu'), true).catch(()=>{});
+                    set(ref(db, yol + '/' + key + '/okundu'), true).catch(()=>{});
                 }
             });
 
@@ -486,8 +542,8 @@
         window.mesajGonder = () => {
             const inp = $('mesajInput');
             if (inp.value.trim() === "" || !benimID) return;
-            push(ref(db, 'mesajlar'), {
-                senderId: benimID, aliciId: aliciID, kullanici: ($('isim').value || "Anonim").trim().slice(0, 30),
+            mesajYaz({
+                senderId: benimID, kullanici: ($('isim').value || "Anonim").trim().slice(0, 30),
                 metin: sifrele(inp.value), tip: 'metin', zaman: zamanDamgasi(), ts: Date.now(), okundu: false
             }).catch(e => toast("Gönderilemedi: " + e.message));
             inp.value = ''; inp.style.height = "45px";
@@ -501,8 +557,8 @@
             if (confirm(`${aliciID ? 'ÖZEL' : 'GENEL'} gönderilsin mi?`)) {
                 const reader = new FileReader();
                 reader.onload = (e) => {
-                    push(ref(db, 'mesajlar'), {
-                        senderId: benimID, aliciId: aliciID, kullanici: ($('isim').value || "Anonim").trim().slice(0, 30),
+                    mesajYaz({
+                        senderId: benimID, kullanici: ($('isim').value || "Anonim").trim().slice(0, 30),
                         veri: e.target.result, dosyaAdi: file.name, tip: file.type.startsWith('image/') ? 'gorsel' : 'dosya',
                         zaman: zamanDamgasi(), ts: Date.now(), okundu: false
                     }).catch(err => toast("Gönderilemedi: " + err.message));
@@ -533,21 +589,56 @@
         // =====================================================
         const adminMi = () => { if (!benAdmin) { alert("Bu işlem sadece admin içindir."); return false; } return true; };
 
-        // ---------- YEDEKLEME ----------
+        // Çok büyük tek bir yazma yerine parça parça çok-yollu güncelleme
+        const parcaliGuncelle = async (yollar, parca = 40) => {
+            const anahtarlar = Object.keys(yollar);
+            for (let i = 0; i < anahtarlar.length; i += parca) {
+                const dilim = {};
+                anahtarlar.slice(i, i + parca).forEach(k => dilim[k] = yollar[k]);
+                await update(ref(db), dilim);
+            }
+        };
+        const gecerliAnahtar = (k) => typeof k === 'string' && k.length > 0 && !/[.#$\[\]\/]/.test(k);
+        const temizMesaj = (m) => {
+            if (!m || typeof m !== 'object' || !['metin', 'gorsel', 'dosya'].includes(m.tip)) return null;
+            const { metin_acik, ...temiz } = m;
+            if (temiz.tip !== 'metin' && !String(temiz.veri || '').startsWith('data:')) return null;
+            return temiz;
+        };
+        // Bir özel mesaj için yazılacak yollar: mesaj + iki tarafın konuşma listesi
+        const ozelYollari = (k, m, yollar) => {
+            if (!gecerliAnahtar(m.senderId) || !gecerliAnahtar(m.aliciId)) return false;
+            const sid = sohbetIdOf(m.senderId, m.aliciId);
+            yollar[`ozel_mesajlar/${sid}/${k}`] = m;
+            const son = typeof m.ts === 'number' ? m.ts : 0;
+            const k1 = `ozel_kutular/${m.senderId}/${sid}`, k2 = `ozel_kutular/${m.aliciId}/${sid}`;
+            if (!yollar[k1] || yollar[k1].son < son) yollar[k1] = { karsi: m.aliciId, son };
+            if (!yollar[k2] || yollar[k2].son < son) yollar[k2] = { karsi: m.senderId, son };
+            return true;
+        };
+
+        // ---------- YEDEKLEME (genel + özel mesajlar) ----------
         window.tumVerileriYedekle = async () => {
             if (!adminMi()) return;
             try {
                 toast("Yedek hazırlanıyor...");
-                const [msjS, tumS, onS] = await Promise.all([
-                    get(ref(db, 'mesajlar')), get(ref(db, 'tum_kullanicilar')), get(ref(db, 'online_kullanicilar'))
+                const [msjS, ozS, kutuS, tumS, onS] = await Promise.all([
+                    get(ref(db, 'mesajlar')), get(ref(db, 'ozel_mesajlar')), get(ref(db, 'ozel_kutular')),
+                    get(ref(db, 'tum_kullanicilar')), get(ref(db, 'online_kullanicilar'))
                 ]);
                 const mesajlar = msjS.val() || {};
+                const ozel = ozS.val() || {};
                 for (const k in mesajlar) if (mesajlar[k]?.tip === 'metin') mesajlar[k].metin_acik = sifreCoz(mesajlar[k].metin);
+                let ozelAdet = 0;
+                for (const sid in ozel) for (const k in ozel[sid]) {
+                    ozelAdet++;
+                    if (ozel[sid][k]?.tip === 'metin') ozel[sid][k].metin_acik = sifreCoz(ozel[sid][k].metin);
+                }
                 const yedek = {
-                    uygulama: "Mega Sohbet Pro", surum: "V27", yedekTarihi: new Date().toISOString(),
+                    uygulama: "Mega Sohbet Pro", surum: "V28", yedekTarihi: new Date().toISOString(),
                     yedekleyen: { id: benimID },
-                    sayilar: { mesaj: Object.keys(mesajlar).length, kullanici: Object.keys(tumS.val() || {}).length },
-                    veri: { mesajlar, tum_kullanicilar: tumS.val() || {}, online_kullanicilar: onS.val() || {} }
+                    sayilar: { genelMesaj: Object.keys(mesajlar).length, ozelMesaj: ozelAdet, ozelKonusma: Object.keys(ozel).length, kullanici: Object.keys(tumS.val() || {}).length },
+                    veri: { mesajlar, ozel_mesajlar: ozel, ozel_kutular: kutuS.val() || {}, tum_kullanicilar: tumS.val() || {}, online_kullanicilar: onS.val() || {} }
                 };
                 const blob = new Blob([JSON.stringify(yedek, null, 2)], { type: 'application/json' });
                 const d = new Date(), p = (n) => String(n).padStart(2, '0');
@@ -556,11 +647,11 @@
                 a.download = `sohbet-yedek-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}.json`;
                 document.body.appendChild(a); a.click(); a.remove();
                 setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-                toast(`✅ Yedek indirildi (${yedek.sayilar.mesaj} mesaj)`);
+                toast(`✅ Yedek indirildi (${yedek.sayilar.genelMesaj} genel, ${ozelAdet} özel mesaj)`);
             } catch (err) { console.error(err); alert("Yedekleme başarısız: " + err.message); }
         };
 
-        // ---------- GERİ YÜKLEME ----------
+        // ---------- GERİ YÜKLEME (eski ve yeni yedek biçimini tanır) ----------
         window.yedektenGeriYukle = (input) => {
             const file = input.files[0];
             input.value = "";
@@ -574,47 +665,86 @@
                 const v = yedek?.veri;
                 if (!v || typeof v.mesajlar !== 'object' || v.mesajlar === null) { alert("Bu dosya Mega Sohbet yedeği gibi görünmüyor."); return; }
 
-                const mesajlar = {};
-                for (const [k, m] of Object.entries(v.mesajlar)) {
-                    if (!m || typeof m !== 'object' || /[.#$\[\]\/]/.test(k)) continue;
-                    if (!['metin', 'gorsel', 'dosya'].includes(m.tip)) continue;
-                    const { metin_acik, ...temiz } = m;
-                    if (temiz.tip !== 'metin' && !String(temiz.veri || '').startsWith('data:')) continue;
-                    mesajlar[k] = temiz;
+                const yollar = {};
+                let genelAdet = 0, ozelAdet = 0;
+                // Genel mesajlar (eski yedeklerde içinde özel mesajlar da olabilir → özel alana gider)
+                for (const [k, m0] of Object.entries(v.mesajlar)) {
+                    const m = gecerliAnahtar(k) && temizMesaj(m0);
+                    if (!m) continue;
+                    if (m.aliciId) { if (ozelYollari(k, m, yollar)) ozelAdet++; }
+                    else { yollar['mesajlar/' + k] = m; genelAdet++; }
                 }
-                const kullanicilar = {};
+                // Yeni biçim: ozel_mesajlar/<sohbetId>/<mesajId>
+                for (const [sid, konusma] of Object.entries(v.ozel_mesajlar || {})) {
+                    if (!gecerliAnahtar(sid) || !konusma || typeof konusma !== 'object') continue;
+                    for (const [k, m0] of Object.entries(konusma)) {
+                        const m = gecerliAnahtar(k) && temizMesaj(m0);
+                        if (m && ozelYollari(k, m, yollar)) ozelAdet++;
+                    }
+                }
+                let kAdet = 0;
                 for (const [k, u] of Object.entries(v.tum_kullanicilar || {})) {
-                    if (u && typeof u === 'object' && !/[.#$\[\]\/]/.test(k)) kullanicilar[k] = { isim: String(u.isim || "Anonim").slice(0, 30), id: k, ...(u.v ? { v: u.v } : {}) };
+                    if (u && typeof u === 'object' && gecerliAnahtar(k)) { yollar['tum_kullanicilar/' + k] = { isim: String(u.isim || "Anonim").slice(0, 30), id: k, ...(u.v ? { v: u.v } : {}) }; kAdet++; }
                 }
 
-                const adet = Object.keys(mesajlar).length;
                 const tarih = yedek.yedekTarihi ? new Date(yedek.yedekTarihi).toLocaleString('tr-TR') : "bilinmiyor";
-                if (adet === 0) { alert("Yedekte geri yüklenecek mesaj yok."); return; }
+                if (genelAdet + ozelAdet === 0) { alert("Yedekte geri yüklenecek mesaj yok."); return; }
 
-                const birlestir = confirm(`Yedek tarihi: ${tarih}\n${adet} mesaj, ${Object.keys(kullanicilar).length} kullanıcı\n\nTAMAM = Birleştir (mevcut mesajlar korunur, eksikler eklenir)\nİPTAL = Başka seçenek`);
+                const birlestir = confirm(`Yedek tarihi: ${tarih}\n${genelAdet} genel mesaj, ${ozelAdet} özel mesaj, ${kAdet} kullanıcı\n\nTAMAM = Birleştir (mevcut mesajlar korunur, eksikler eklenir)\nİPTAL = Başka seçenek`);
                 let degistir = false;
                 if (!birlestir) {
-                    degistir = confirm("Mevcut TÜM mesajlar silinip yerine yedektekiler yazılsın mı?\n(Bu işlem herkes için geçerli, geri alınamaz.)\n\nİPTAL = hiçbir şey yapma");
+                    degistir = confirm("Mevcut TÜM genel ve özel mesajlar silinip yerine yedektekiler yazılsın mı?\n(Bu işlem herkes için geçerli, geri alınamaz.)\n\nİPTAL = hiçbir şey yapma");
                     if (!degistir) return;
                 }
                 try {
                     toast("Geri yükleniyor...");
                     sessizYukleme = true;
-                    if (degistir) await set(ref(db, 'mesajlar'), mesajlar);
-                    else await update(ref(db, 'mesajlar'), mesajlar);
-                    if (Object.keys(kullanicilar).length) await update(ref(db, 'tum_kullanicilar'), kullanicilar);
-                    toast(`✅ ${adet} mesaj geri yüklendi`);
+                    if (degistir) await update(ref(db), { mesajlar: null, ozel_mesajlar: null, ozel_kutular: null });
+                    await parcaliGuncelle(yollar);
+                    toast(`✅ ${genelAdet} genel, ${ozelAdet} özel mesaj geri yüklendi`);
                 } catch (err) { console.error(err); alert("Geri yükleme başarısız: " + err.message); }
-                finally { setTimeout(() => { sessizYukleme = false; }, 1500); $('ayarlarMenu').style.display = 'none'; }
+                finally { setTimeout(() => { sessizYukleme = false; }, 2000); $('ayarlarMenu').style.display = 'none'; }
             };
             reader.readAsText(file);
         };
 
-        // ---------- SIFIRLA ----------
-        window.gecmisiTemizle = () => {
+        // ---------- ESKİ ÖZEL MESAJLARI KORUMALI ALANA TAŞI (tek seferlik) ----------
+        window.ozelMesajlariTasi = async () => {
             if (!adminMi()) return;
-            if (confirm("Tüm mesajlar herkes için SİLİNECEK. (Öncesinde 💾 Yedekle ile yedek almanı öneririm.) Devam?") && confirm("Emin misin? Bu işlem geri alınamaz."))
-                remove(ref(db, 'mesajlar')).then(() => toast("Mesajlar silindi")).catch(e => alert("Silinemedi: " + e.message));
+            try {
+                const s = await get(ref(db, 'mesajlar'));
+                const tumu = s.val() || {};
+                const yollar = {};
+                let n = 0, atlanan = 0;
+                for (const [k, m] of Object.entries(tumu)) {
+                    if (!m || !m.aliciId) continue;
+                    if (ozelYollari(k, m, yollar)) { yollar['mesajlar/' + k] = null; n++; }
+                    else atlanan++;
+                }
+                if (!n) { toast("✅ Taşınacak eski özel mesaj yok"); return; }
+                if (!confirm(`${n} eski özel mesaj, sadece iki tarafın (ve admin'in) okuyabileceği korumalı alana taşınacak ve genel alandan silinecek.\n\nÖnce 💾 Yedekle ile yedek almanı öneririm.\n\nDevam edilsin mi?`)) return;
+                toast("Taşınıyor...");
+                sessizYukleme = true;
+                // Önce kopyala, sonra sil: yarıda kesilirse veri kaybolmaz
+                const kopya = {}, sil = {};
+                for (const y in yollar) (yollar[y] === null ? sil : kopya)[y] = yollar[y];
+                await parcaliGuncelle(kopya);
+                await parcaliGuncelle(sil, 200);
+                toast(`✅ ${n} özel mesaj taşındı${atlanan ? `, ${atlanan} bozuk kayıt atlandı` : ''}`);
+            } catch (e) { alert("Taşıma başarısız: " + e.message); }
+            finally { setTimeout(() => { sessizYukleme = false; }, 2000); $('ayarlarMenu').style.display = 'none'; }
+        };
+
+        // ---------- SIFIRLA ----------
+        window.gecmisiTemizle = async () => {
+            if (!adminMi()) return;
+            if (!confirm("GENEL sohbetteki tüm mesajlar herkes için SİLİNECEK. (Öncesinde 💾 Yedekle ile yedek almanı öneririm.) Devam?")) return;
+            if (!confirm("Emin misin? Bu işlem geri alınamaz.")) return;
+            const ozelDe = confirm("Tüm ÖZEL mesajlar da silinsin mi?\n\nTAMAM = Evet, özel mesajları da sil\nİPTAL = Hayır, sadece genel sohbet");
+            try {
+                await update(ref(db), ozelDe ? { mesajlar: null, ozel_mesajlar: null, ozel_kutular: null } : { mesajlar: null });
+                toast(ozelDe ? "Genel ve özel mesajlar silindi" : "Genel mesajlar silindi");
+            } catch (e) { alert("Silinemedi: " + e.message); }
         };
 
         // ---------- Eski / hayalet online kayıtlarını sil ----------
@@ -702,6 +832,7 @@
         // ---------- Modlar / Menüler ----------
         window.ozelModAc = (id, isim) => {
             aliciID = id;
+            ozelDinle(sohbetIdOf(benimID, id));
             $('ozelModBar').style.display = 'flex';
             $('ozelHedefIsim').innerText = "🔒 " + isim;
             $('onlineMenu').style.display = 'none';
