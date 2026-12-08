@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Mega Sohbet Pro V28</title>
+    <title>Mega Sohbet Pro V29</title>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
     <link rel="icon" href="https://cdn-icons-png.flaticon.com/512/5968/5968771.png">
@@ -73,6 +73,27 @@
         #isim { width: 75px; padding: 12px; border-radius: 8px; border: 1px solid #bbb; font-size: 16px; }
         #mesajInput { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 20px; border: 1px solid #bbb; font-size: 16px; outline: none; resize: none; max-height: 120px; background: white; }
         #gonderBtn { width: 100%; padding: 14px; border-radius: 8px; background: #25d366; color: white; border: none; font-weight: bold; font-size: 1.1rem; cursor: pointer; }
+        /* NOTLARIM */
+        #notPanel, #notDuzen { display: none; position: fixed; inset: 0; z-index: 600; flex-direction: column; background: #f4f1ea; }
+        #notDuzen { z-index: 650; }
+        .not-ust { background: #075e54; color: white; padding: 10px 12px; display: flex; align-items: center; gap: 10px; }
+        .not-ust button { background: none; border: none; color: white; font-size: 1.3rem; cursor: pointer; padding: 2px 6px; }
+        .not-ust b { flex: 1; font-size: 1.05rem; }
+        #notSayi { font-size: 0.75rem; color: #dcf8c6; }
+        #notAra { margin: 10px 12px 4px; padding: 9px 12px; border-radius: 18px; border: 1px solid #ccc; font-size: 16px; outline: none; }
+        #notListe { flex: 1; overflow-y: auto; padding: 8px 12px 20px; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; align-content: start; }
+        .not-kart { border-radius: 10px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.15); cursor: pointer; border: 1px solid rgba(0,0,0,0.06); min-height: 70px; overflow: hidden; }
+        .not-kart h4 { margin: 0 0 4px; font-size: 0.95rem; word-break: break-word; }
+        .not-kart p { margin: 0; font-size: 0.82rem; color: #444; white-space: pre-wrap; word-break: break-word; max-height: 7.5em; overflow: hidden; }
+        .not-kart small { display: block; margin-top: 6px; color: #888; font-size: 0.68rem; }
+        .not-bos { grid-column: 1 / -1; text-align: center; color: #777; margin-top: 40px; font-size: 0.9rem; line-height: 1.6; }
+        .not-ipucu { text-align: center; font-size: 0.72rem; color: #777; padding: 6px; }
+        .not-renkler { display: flex; gap: 6px; }
+        .not-renk { width: 20px; height: 20px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.6); cursor: pointer; padding: 0; }
+        .not-renk.secili { border-color: white; box-shadow: 0 0 0 2px #25d366; }
+        #notBaslik { border: none; background: transparent; font-size: 1.2rem; font-weight: bold; padding: 14px 16px 6px; outline: none; }
+        #notMetin { flex: 1; border: none; background: transparent; font-size: 16px; padding: 6px 16px 16px; outline: none; resize: none; line-height: 1.5; font-family: inherit; }
+        #notDurum { font-size: 0.72rem; color: #888; padding: 6px 16px 10px; }
         #toast { position: fixed; bottom: 120px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: white; padding: 10px 16px; border-radius: 20px; font-size: 0.9rem; display: none; z-index: 1100; }
     </style>
 </head>
@@ -104,6 +125,7 @@
                 <span id="onlineSayisi" onclick="onlineListesiAc(event)">Yükleniyor...</span>
             </div>
             <div class="ust-butonlar">
+                <button onclick="notlarAc(event)" title="Notlarım (sadece sen görürsün)">📝</button>
                 <button onclick="aramaAcKapat(event)" title="Mesajlarda ara">🔍</button>
                 <button onclick="ayarlariAcKapat(event)" title="Ayarlar">⚙️</button>
             </div>
@@ -142,6 +164,7 @@
     <div id="ayarlarMenu" class="modal-menu">
         <div id="hesapBilgi"></div>
         <div class="menu-satir"><span>🔊 Ses</span> <input type="checkbox" id="sesToggle" checked></div>
+        <div class="menu-satir"><span>🔔 Masaüstü bildirimleri</span> <input type="checkbox" id="bildirimToggle" onchange="bildirimAyarla(this)"></div>
         <div class="menu-satir"><span>⌨️ Enter ile gönder</span> <input type="checkbox" id="enterToggle" checked></div>
         <button class="menu-btn" style="background:#6c757d;" onclick="cikisYap()">🚪 ÇIKIŞ YAP</button>
 
@@ -163,6 +186,31 @@
             <div class="bas"><span id="kayitBaslik">👥 Son Girişler</span><span style="cursor:pointer" onclick="document.getElementById('kayitPencere').style.display='none'">✕</span></div>
             <div id="kayitListe"></div>
         </div>
+    </div>
+
+    <!-- ========== NOTLARIM ========== -->
+    <div id="notPanel">
+        <div class="not-ust">
+            <button onclick="notlarKapat()" title="Sohbete dön">←</button>
+            <b>📝 Notlarım <span id="notSayi"></span></b>
+            <button onclick="notYeni()" title="Yeni not">＋</button>
+        </div>
+        <input type="search" id="notAra" placeholder="Notlarda ara..." autocomplete="off">
+        <div id="notListe"></div>
+        <div class="not-ipucu">🔐 Bu notları sadece sen görebilirsin.</div>
+    </div>
+
+    <div id="notDuzen">
+        <div class="not-ust">
+            <button onclick="notDuzenKapat()" title="Kaydet ve dön">←</button>
+            <div class="not-renkler" id="notRenkler"></div>
+            <b></b>
+            <button id="notSabitBtn" onclick="notSabitle()" title="Başa sabitle">📌</button>
+            <button onclick="notSil()" title="Notu sil">🗑️</button>
+        </div>
+        <input type="text" id="notBaslik" placeholder="Başlık" maxlength="100">
+        <textarea id="notMetin" placeholder="Notunu yaz..." maxlength="20000"></textarea>
+        <div id="notDurum"></div>
     </div>
 
     <div id="toast"></div>
@@ -351,6 +399,7 @@
         //                    ANA UYGULAMA
         // =====================================================
         function uygulamayiBaslat() {
+            notlarBaslat();
             onValue(ref(db, '.info/serverTimeOffset'), (s) => { sunucuFark = s.val() || 0; });
 
             // ---------- Online durumu (nabız sistemi) ----------
@@ -416,7 +465,7 @@
             let genelIlk = true, tasimaUyarisi = false;
             onValue(ref(db, 'mesajlar'), (snap) => {
                 genelVeri = snap.val() || {};
-                if (yeniMesajVarMi(genelVeri, genelIlk) && !sessizYukleme) sesCal('bildirimSesi');
+                bildirimGoster(yeniMesajlar(genelVeri, genelIlk).filter(([, m]) => !m.aliciId), null);
                 genelIlk = false;
                 if (!aliciID) { renderMesajlar(); ilkYukleme = false; }
                 // Admin'e: eski yapıda kalmış özel mesaj varsa hatırlat
@@ -438,14 +487,68 @@
         }
 
         // ---------- Yeni mesaj tespiti ----------
-        const yeniMesajVarMi = (veri, ilk) => {
-            let yeni = false;
+        // Başkasından gelen yeni mesajları döndürür (ilk yüklemede boş)
+        const yeniMesajlar = (veri, ilk) => {
+            const yeni = [];
             for (const key in veri) {
                 if (bilinenMesajlar.has(key)) continue;
                 bilinenMesajlar.add(key);
-                if (!ilk && veri[key]?.senderId !== benimID) yeni = true;
+                if (!ilk && veri[key] && veri[key].senderId !== benimID) yeni.push([key, veri[key]]);
             }
             return yeni;
+        };
+
+        // ---------- SİSTEM BİLDİRİMLERİ (Windows / tarayıcı bildirimi) ----------
+        let okunmamisSekme = 0;
+        const ORJ_BASLIK = document.title;
+        const sekmeBasligiGuncelle = () => { document.title = okunmamisSekme ? `(${okunmamisSekme}) ${ORJ_BASLIK}` : ORJ_BASLIK; };
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) { okunmamisSekme = 0; sekmeBasligiGuncelle(); } });
+
+        const bildirimAcikMi = () => $('bildirimToggle').checked && 'Notification' in window && Notification.permission === 'granted';
+
+        // Gelen mesajlar için bildirim göster. ozelSid: özel konuşmaysa sohbet kimliği
+        const bildirimGoster = (liste, ozelSid) => {
+            if (!liste.length || sessizYukleme) return;
+            const buSohbetteyim = ozelSid ? ozelSid === aktifSohbetId() : !aliciID;
+            const gorunmuyor = document.hidden || !document.hasFocus() || !buSohbetteyim;
+
+            sesCal('bildirimSesi');
+            if (document.hidden) { okunmamisSekme += liste.length; sekmeBasligiGuncelle(); }
+            if (!document.hidden && !buSohbetteyim && ozelSid) toast("🔒 Yeni özel mesaj");
+
+            if (!gorunmuyor || !bildirimAcikMi()) return;
+            const [key, m] = liste[liste.length - 1];
+            const govde = m.tip === 'metin' ? metinGetir(key, m) : (m.tip === 'gorsel' ? '📷 Fotoğraf' : '📄 ' + (m.dosyaAdi || 'Dosya'));
+            const baslik = (ozelSid ? '🔒 ' : '💬 ') + (m.kullanici || 'Anonim') + (ozelSid ? ' (özel)' : ' · Genel sohbet');
+            try {
+                const n = new Notification(baslik, {
+                    body: (liste.length > 1 ? `(+${liste.length - 1} mesaj daha) ` : '') + String(govde).slice(0, 140),
+                    icon: 'https://cdn-icons-png.flaticon.com/512/5968/5968771.png',
+                    tag: ozelSid || 'genel',      // aynı sohbetin bildirimleri üst üste binmez, güncellenir
+                    renotify: true,
+                    silent: true                   // sesi zaten uygulama çalıyor
+                });
+                n.onclick = () => {
+                    window.focus();
+                    if (ozelSid) { const karsi = m.senderId; ozelModAc(karsi, m.kullanici || 'Anonim'); }
+                    else if (aliciID) ozelModKapat();
+                    n.close();
+                };
+            } catch (e) { console.warn("Bildirim gösterilemedi:", e.message); }
+        };
+
+        window.bildirimAyarla = async (cb) => {
+            if (!cb.checked) { localStorage.setItem('bildirimToggle', '0'); return; }
+            if (!('Notification' in window)) { alert("Bu tarayıcı bildirimleri desteklemiyor."); cb.checked = false; return; }
+            let izin = Notification.permission;
+            if (izin === 'default') izin = await Notification.requestPermission();
+            if (izin !== 'granted') {
+                cb.checked = false;
+                alert("Bildirim izni verilmedi.\n\nAdres çubuğundaki 🔒 / ⓘ simgesine tıklayıp 'Bildirimler' iznini 'İzin ver' yaparak tekrar dene.");
+                return;
+            }
+            localStorage.setItem('bildirimToggle', '1');
+            try { new Notification("🔔 Bildirimler açık", { body: "Yeni mesajlar burada görünecek.", icon: 'https://cdn-icons-png.flaticon.com/512/5968/5968771.png' }); } catch {}
         };
 
         // ---------- Bir özel konuşmayı dinle ----------
@@ -454,10 +557,7 @@
             let ilk = true;
             ozelDinleyiciler[sid] = onValue(ref(db, 'ozel_mesajlar/' + sid), (s) => {
                 ozelVeri[sid] = s.val() || {};
-                if (yeniMesajVarMi(ozelVeri[sid], ilk) && !sessizYukleme) {
-                    sesCal('bildirimSesi');
-                    if (sid !== aktifSohbetId()) toast("🔒 Yeni özel mesaj");
-                }
+                bildirimGoster(yeniMesajlar(ozelVeri[sid], ilk), sid);
                 ilk = false;
                 rehberYenile();
                 if (sid === aktifSohbetId()) renderMesajlar();
@@ -829,6 +929,129 @@
         };
         $('kayitPencere').addEventListener('click', (e) => { if (e.target.id === 'kayitPencere') e.target.style.display = 'none'; });
 
+        // =====================================================
+        //        NOTLARIM (her kullanıcı sadece kendininkini görür)
+        // =====================================================
+        const NOT_RENKLER = ['#ffffff', '#fff8b8', '#d7f5d0', '#cfe8ff', '#ffd8e4', '#e8dcff'];
+        let notlar = {};
+        let acikNotId = null, acikRenk = NOT_RENKLER[0], acikSabit = false, notZamanlayici = null;
+
+        const notlarBaslat = () => {
+            onValue(ref(db, 'notlar/' + benimID), (s) => { notlar = s.val() || {}; notListeCiz(); },
+                (err) => console.warn("Notlar okunamadı:", err.message));
+        };
+
+        const notTarih = (t) => t ? new Date(t).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+
+        const notListeCiz = () => {
+            const q = kucuk($('notAra').value.trim());
+            const liste = Object.entries(notlar)
+                .filter(([, n]) => n && (!q || kucuk(n.baslik).includes(q) || kucuk(n.metin).includes(q)))
+                .sort(([, a], [, b]) => (!!b.sabit - !!a.sabit) || ((b.guncelleme || 0) - (a.guncelleme || 0)));
+            const toplam = Object.keys(notlar).length;
+            $('notSayi').innerText = toplam ? `(${toplam})` : '';
+            const kutu = $('notListe');
+            if (!liste.length) {
+                kutu.innerHTML = `<div class="not-bos">${q ? `"${esc(q)}" ile eşleşen not yok.` : 'Henüz notun yok.<br>Yeni not eklemek için sağ üstteki <b>＋</b> butonuna bas.'}</div>`;
+                return;
+            }
+            kutu.innerHTML = "";
+            for (const [id, n] of liste) {
+                const kart = document.createElement('div');
+                kart.className = 'not-kart';
+                kart.style.background = NOT_RENKLER.includes(n.renk) ? n.renk : NOT_RENKLER[0];
+                const baslik = (n.baslik || '').trim() || (n.metin || '').split('\n')[0].slice(0, 40) || 'Başlıksız';
+                kart.innerHTML = `<h4>${n.sabit ? '📌 ' : ''}${esc(baslik)}</h4><p>${esc((n.metin || '').slice(0, 300))}</p><small>${notTarih(n.guncelleme)}</small>`;
+                kart.addEventListener('click', () => notAc(id));
+                kutu.appendChild(kart);
+            }
+        };
+        $('notAra').addEventListener('input', notListeCiz);
+
+        // Renk seçici düğmeleri
+        NOT_RENKLER.forEach(r => {
+            const b = document.createElement('button');
+            b.className = 'not-renk'; b.style.background = r; b.dataset.renk = r; b.title = 'Not rengi';
+            b.addEventListener('click', () => { acikRenk = r; notDuzenGorunum(); notKaydet(); });
+            $('notRenkler').appendChild(b);
+        });
+        const notDuzenGorunum = () => {
+            $('notDuzen').style.background = acikRenk;
+            document.querySelectorAll('.not-renk').forEach(b => b.classList.toggle('secili', b.dataset.renk === acikRenk));
+            $('notSabitBtn').style.opacity = acikSabit ? '1' : '0.45';
+        };
+
+        window.notlarAc = (e) => {
+            e?.stopPropagation();
+            $('onlineMenu').style.display = 'none'; $('ayarlarMenu').style.display = 'none';
+            $('notPanel').style.display = 'flex';
+            notListeCiz();
+        };
+        window.notlarKapat = () => { $('notPanel').style.display = 'none'; };
+
+        const editoruAc = () => {
+            notDuzenGorunum();
+            $('notDuzen').style.display = 'flex';
+            $('notMetin').focus();
+        };
+        window.notYeni = () => {
+            acikNotId = null; acikRenk = NOT_RENKLER[0]; acikSabit = false;
+            $('notBaslik').value = ''; $('notMetin').value = '';
+            $('notDurum').innerText = 'Yeni not';
+            editoruAc();
+        };
+        const notAc = (id) => {
+            const n = notlar[id]; if (!n) return;
+            acikNotId = id; acikRenk = NOT_RENKLER.includes(n.renk) ? n.renk : NOT_RENKLER[0]; acikSabit = !!n.sabit;
+            $('notBaslik').value = n.baslik || ''; $('notMetin').value = n.metin || '';
+            $('notDurum').innerText = 'Son değişiklik: ' + notTarih(n.guncelleme);
+            editoruAc();
+        };
+
+        // Kaydet: yeni notu oluşturur ya da mevcut notu günceller (boş yeni not kaydedilmez)
+        const notKaydet = async () => {
+            clearTimeout(notZamanlayici);
+            const baslik = $('notBaslik').value.slice(0, 100);
+            const metin = $('notMetin').value.slice(0, 20000);
+            if (!acikNotId && !baslik.trim() && !metin.trim()) return;
+            try {
+                if (!acikNotId) {
+                    acikNotId = push(ref(db, 'notlar/' + benimID)).key;
+                    await set(ref(db, `notlar/${benimID}/${acikNotId}`), {
+                        baslik, metin, renk: acikRenk, sabit: acikSabit,
+                        olusturma: serverTimestamp(), guncelleme: serverTimestamp()
+                    });
+                } else {
+                    await update(ref(db, `notlar/${benimID}/${acikNotId}`), { baslik, metin, renk: acikRenk, sabit: acikSabit, guncelleme: serverTimestamp() });
+                }
+                $('notDurum').innerText = '✓ Kaydedildi · ' + notTarih(Date.now());
+            } catch (e) { $('notDurum').innerText = '⚠️ Kaydedilemedi: ' + e.message; }
+        };
+        // Yazarken otomatik kaydet (yazmayı bıraktıktan 0,8 sn sonra)
+        ['notBaslik', 'notMetin'].forEach(id => $(id).addEventListener('input', () => {
+            $('notDurum').innerText = 'Yazılıyor...';
+            clearTimeout(notZamanlayici);
+            notZamanlayici = setTimeout(notKaydet, 800);
+        }));
+
+        window.notDuzenKapat = async () => { await notKaydet(); $('notDuzen').style.display = 'none'; acikNotId = null; };
+        window.notSabitle = () => { acikSabit = !acikSabit; notDuzenGorunum(); notKaydet(); toast(acikSabit ? '📌 Başa sabitlendi' : 'Sabitleme kaldırıldı'); };
+        window.notSil = async () => {
+            clearTimeout(notZamanlayici);
+            if (!acikNotId) { $('notDuzen').style.display = 'none'; return; }   // hiç kaydedilmemiş not
+            if (!confirm("Bu not kalıcı olarak silinsin mi?")) return;
+            try { await remove(ref(db, `notlar/${benimID}/${acikNotId}`)); toast('🗑️ Not silindi'); }
+            catch (e) { alert('Silinemedi: ' + e.message); return; }
+            acikNotId = null; $('notDuzen').style.display = 'none';
+        };
+        // Sayfa kapanırken bekleyen değişikliği kaydetmeye çalış
+        window.addEventListener('beforeunload', () => { if (notZamanlayici) notKaydet(); });
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            if ($('notDuzen').style.display === 'flex') notDuzenKapat();
+            else if ($('notPanel').style.display === 'flex') notlarKapat();
+        });
+
         // ---------- Modlar / Menüler ----------
         window.ozelModAc = (id, isim) => {
             aliciID = id;
@@ -858,6 +1081,9 @@
         $("mesajInput").addEventListener("keydown", (e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.isComposing && $('enterToggle').checked) { e.preventDefault(); mesajGonder(); }
         });
+
+        // Bildirim ayarı: daha önce açılmış ve izin hâlâ verilmişse açık başlat
+        $('bildirimToggle').checked = localStorage.getItem('bildirimToggle') === '1' && 'Notification' in window && Notification.permission === 'granted';
 
         const kBaslik = localStorage.getItem('sohbetBaslik');
         if (kBaslik) $('odaBaslik').innerText = kBaslik;
