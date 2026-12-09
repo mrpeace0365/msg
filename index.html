@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Mega Sohbet Pro V30</title>
+    <title>Mega Sohbet Pro V31</title>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
     <link rel="icon" href="https://cdn-icons-png.flaticon.com/512/5968/5968771.png">
@@ -69,6 +69,22 @@
         body.secim-modu .mesaj { cursor: pointer; -webkit-user-select: none; user-select: none; }
         .mesaj.secili { background: #b3e5fc !important; outline: 2px solid #0288d1; }
         .mesaj.secili::before { content: '✔'; position: absolute; top: -8px; left: -8px; background: #0288d1; color: white; width: 20px; height: 20px; border-radius: 50%; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+        /* LİNK + ÖNİZLEME */
+        .mesaj-link { color: #0275d8; text-decoration: underline; word-break: break-all; }
+        .onizleme { display: block; margin-top: 6px; border-radius: 8px; overflow: hidden; background: rgba(0,0,0,0.05); border-left: 4px solid #25d366; text-decoration: none; color: inherit; max-width: 320px; }
+        a.onizleme:hover { background: rgba(0,0,0,0.08); }
+        .onizleme img.kapak { width: 100%; max-height: 170px; object-fit: cover; display: block; }
+        .onizleme .ic { padding: 8px 10px; }
+        .onizleme b { display: block; font-size: 0.88rem; color: #111; line-height: 1.3; }
+        .onizleme p { margin: 3px 0 0; font-size: 0.78rem; color: #555; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        .onizleme small { display: flex; align-items: center; gap: 5px; margin-top: 5px; color: #888; font-size: 0.7rem; }
+        .onizleme small img { width: 14px; height: 14px; border-radius: 3px; }
+        #linkOnizleme { display: none; position: relative; margin-bottom: 8px; }
+        #linkOnizleme .onizleme { max-width: none; background: white; display: flex; align-items: stretch; }
+        #linkOnizleme .onizleme img.kapak { width: 90px; max-height: none; height: auto; object-fit: cover; flex-shrink: 0; }
+        #linkOnizleme .onizleme .ic { padding-right: 30px; min-width: 0; }
+        #linkOnizleme .kapat { position: absolute; top: 4px; right: 6px; z-index: 2; cursor: pointer; background: rgba(0,0,0,0.55); color: white; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; }
+        .onizleme-yukleniyor { background: white; border-left: 4px solid #ccc; border-radius: 8px; padding: 10px 12px; font-size: 0.85rem; color: #777; }
         .iletildi { font-size: 0.72rem; color: #777; font-style: italic; margin-top: 2px; }
         #secimBar { display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 150; background: #0288d1; color: white; padding: 10px 12px; align-items: center; gap: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.25); }
         #secimBar b { flex: 1; }
@@ -171,6 +187,10 @@
         <div id="yaziyorDurumu" style="font-size: 0.8rem; color: #075e54; padding: 2px 15px; height: 20px;"></div>
 
         <div class="input-konteynir">
+            <div id="linkOnizleme">
+                <span class="kapat" onclick="onizlemeKapat()" title="Önizlemeyi kaldır">✕</span>
+                <div id="linkOnizlemeIc"></div>
+            </div>
             <div class="satir">
                 <input type="text" id="isim" placeholder="Ad" maxlength="30" title="Görünen adın">
                 <textarea id="mesajInput" rows="1" placeholder="Mesaj yazın..." oninput="autoGrow(this)"></textarea>
@@ -738,7 +758,7 @@
                         zaman: zamanDamgasi(), ts: Date.now(), okundu: false,
                         iletildi: true, kaynak: String(m.kaynak || m.kullanici || 'Anonim').slice(0, 30)
                     };
-                    if (m.tip === 'metin') yeni.metin = m.metin;
+                    if (m.tip === 'metin') { yeni.metin = m.metin; if (m.onizleme) yeni.onizleme = m.onizleme; }
                     else { yeni.veri = m.veri; yeni.dosyaAdi = m.dosyaAdi; }
                     await mesajYaz(yeni, hedef);
                 }
@@ -797,7 +817,7 @@
 
                 let html = `<strong>${vurgula(m.kullanici || "Anonim")}${!herkeseMi ? ' 🔒' : ''}</strong>`;
                 if (m.iletildi) html += `<div class="iletildi">↪️ İletildi${m.kaynak ? ' · ' + esc(m.kaynak) : ''}</div>`;
-                if (m.tip === 'metin') html += `<div class="mesaj-metin">${vurgula(metinGetir(key, m))}</div>`;
+                if (m.tip === 'metin') html += `<div class="mesaj-metin">${linkli(metinGetir(key, m))}</div>${onizlemeHtml(m.onizleme)}`;
                 else if (m.tip === 'gorsel') html += `<img src="${esc(guvenliVeri(m.veri))}" alt="${esc(m.dosyaAdi)}" style="max-width:100%; border-radius:8px; display:block; margin-top:5px; cursor:pointer;">`;
                 else html += `<a href="${esc(guvenliVeri(m.veri))}" download="${esc(m.dosyaAdi)}" style="display:block; margin-top:5px; color:#0275d8;">📄 ${vurgula(m.dosyaAdi)}</a>`;
 
@@ -829,14 +849,116 @@
         // ---------- Mesaj Gönder ----------
         const zamanDamgasi = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
+        // =====================================================
+        //        LİNKLER: tıklanabilir + haber önizlemesi
+        // =====================================================
+        const URL_RE = /\b(?:https?:\/\/|www\.)[^\s<>"']+/gi;
+        const urlTemizle = (u) => u.replace(/[.,;:!?)\]}'"»”’]+$/, '');
+        const tamUrl = (u) => /^https?:\/\//i.test(u) ? u : 'https://' + u;
+        const ilkLink = (metin) => { URL_RE.lastIndex = 0; const m = URL_RE.exec(metin || ''); if (!m) return null; const u = urlTemizle(m[0]); return u ? tamUrl(u) : null; };
+        const httpsMi = (x) => typeof x === 'string' && /^https:\/\//i.test(x);
+
+        // Metni güvenli HTML'e çevirir: linkler <a> olur, arama vurgusu korunur
+        const linkli = (metin) => {
+            metin = String(metin ?? '');
+            let out = '', son = 0, m;
+            URL_RE.lastIndex = 0;
+            while ((m = URL_RE.exec(metin))) {
+                const u = urlTemizle(m[0]);
+                if (!u) continue;
+                out += vurgula(metin.slice(son, m.index));
+                out += `<a href="${esc(tamUrl(u))}" target="_blank" rel="noopener noreferrer" class="mesaj-link">${vurgula(u)}</a>`;
+                son = m.index + u.length;
+                URL_RE.lastIndex = son;
+            }
+            return out + vurgula(metin.slice(son));
+        };
+
+        // Önizleme kartı HTML'i (mesaj balonunda ve yazarken)
+        const onizlemeHtml = (o, etiket = 'a') => {
+            if (!o || !httpsMi(o.url)) return '';
+            const resim = httpsMi(o.resim) ? `<img class="kapak" src="${esc(o.resim)}" alt="" loading="lazy" onerror="this.remove()">` : '';
+            const logo = httpsMi(o.logo) ? `<img src="${esc(o.logo)}" alt="" onerror="this.remove()">` : '🔗';
+            const ic = `${resim}<div class="ic"><b>${esc(o.baslik)}</b>${o.aciklama ? `<p>${esc(o.aciklama)}</p>` : ''}<small>${logo} ${esc(o.site)}</small></div>`;
+            return etiket === 'a'
+                ? `<a class="onizleme" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${ic}</a>`
+                : `<div class="onizleme">${ic}</div>`;
+        };
+
+        // Sayfanın başlık/açıklama/resmini microlink.io üzerinden alır (tarayıcı haber sitesine doğrudan erişemez)
+        const onizlemeCache = {};
+        const onizlemeGetir = async (url) => {
+            if (url in onizlemeCache) return onizlemeCache[url];
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), 7000);
+            try {
+                const r = await fetch('https://api.microlink.io/?url=' + encodeURIComponent(url), { signal: ctrl.signal });
+                const j = await r.json();
+                const d = j?.data;
+                if (j?.status !== 'success' || !d?.title) return (onizlemeCache[url] = null);
+                let site = d.publisher;
+                if (!site) { try { site = new URL(url).hostname.replace(/^www\./, ''); } catch { site = ''; } }
+                return (onizlemeCache[url] = {
+                    url: url.slice(0, 500),
+                    baslik: String(d.title).slice(0, 200),
+                    aciklama: String(d.description || '').slice(0, 300),
+                    resim: httpsMi(d.image?.url) ? d.image.url.slice(0, 600) : '',
+                    logo: httpsMi(d.logo?.url) ? d.logo.url.slice(0, 600) : '',
+                    site: String(site).slice(0, 80)
+                });
+            } catch { return null; }   // ağ hatası / zaman aşımı: önizlemesiz gönderilir, link yine tıklanır
+            finally { clearTimeout(t); }
+        };
+
+        // Yazarken önizleme (WhatsApp gibi mesaj kutusunun üstünde)
+        let taslakUrl = null, taslakOnizleme = null, kapatilanUrl = null, taslakZaman = null;
+        const taslakGoster = () => {
+            const kutu = $('linkOnizleme');
+            if (!taslakUrl || taslakUrl === kapatilanUrl) { kutu.style.display = 'none'; return; }
+            kutu.style.display = 'block';
+            $('linkOnizlemeIc').innerHTML = taslakOnizleme ? onizlemeHtml(taslakOnizleme, 'div') : `<div class="onizleme-yukleniyor">🔗 Önizleme yükleniyor…</div>`;
+        };
+        $('mesajInput').addEventListener('input', () => {
+            clearTimeout(taslakZaman);
+            taslakZaman = setTimeout(async () => {
+                const url = ilkLink($('mesajInput').value);
+                if (url === taslakUrl) return;
+                taslakUrl = url; taslakOnizleme = null; taslakGoster();
+                if (!url || url === kapatilanUrl) return;
+                const o = await onizlemeGetir(url);
+                if (taslakUrl !== url) return;               // bu arada link değişti
+                taslakOnizleme = o;
+                if (!o) { $('linkOnizleme').style.display = 'none'; return; }
+                taslakGoster();
+            }, 600);
+        });
+        window.onizlemeKapat = () => { kapatilanUrl = taslakUrl; taslakGoster(); };
+        const taslakSifirla = () => { clearTimeout(taslakZaman); taslakUrl = taslakOnizleme = kapatilanUrl = null; $('linkOnizleme').style.display = 'none'; };
+
+        // Gönderimler sırayla gitsin (önizleme beklenirken sonraki mesaj öne geçmesin)
+        let gonderimZinciri = Promise.resolve();
         window.mesajGonder = () => {
             const inp = $('mesajInput');
             if (inp.value.trim() === "" || !benimID) return;
-            mesajYaz({
+            const metin = inp.value;
+            const url = ilkLink(metin);
+            const hazir = (url && url === taslakUrl) ? taslakOnizleme : null;
+            const istemiyor = url && url === kapatilanUrl;
+            const hedef = aliciID;
+            const veri = {
                 senderId: benimID, kullanici: ($('isim').value || "Anonim").trim().slice(0, 30),
-                metin: sifrele(inp.value), tip: 'metin', zaman: zamanDamgasi(), ts: Date.now(), okundu: false
-            }).catch(e => toast("Gönderilemedi: " + e.message));
+                metin: sifrele(metin), tip: 'metin', zaman: zamanDamgasi(), okundu: false
+            };
             inp.value = ''; inp.style.height = "45px";
+            taslakSifirla();
+            gonderimZinciri = gonderimZinciri.then(async () => {
+                let oniz = hazir;
+                // Önizleme henüz gelmediyse en fazla 3 sn bekle; gelmezse önizlemesiz gönder
+                if (url && !istemiyor && !oniz) oniz = await Promise.race([onizlemeGetir(url), new Promise(r => setTimeout(() => r(null), 3000))]);
+                if (oniz && !istemiyor) veri.onizleme = oniz;
+                veri.ts = Date.now();
+                await mesajYaz(veri, hedef);
+            }).catch(e => toast("Gönderilemedi: " + e.message));
             $('mesajlar').scrollTop = $('mesajlar').scrollHeight;
         };
 
