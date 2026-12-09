@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Mega Sohbet Pro V29</title>
+    <title>Mega Sohbet Pro V30</title>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
     <link rel="icon" href="https://cdn-icons-png.flaticon.com/512/5968/5968771.png">
@@ -64,6 +64,23 @@
         .mesaj-sag { align-self: flex-end; background-color: #dcf8c6; border-bottom-right-radius: 2px; }
         .mesaj-sol { align-self: flex-start; background-color: white; border-bottom-left-radius: 2px; }
         .mesaj-ozel { border: 2px solid #34b7f1 !important; }
+        /* SEÇİM / SİL / İLET */
+        .mesaj { -webkit-user-select: text; user-select: text; transition: background 0.15s; }
+        body.secim-modu .mesaj { cursor: pointer; -webkit-user-select: none; user-select: none; }
+        .mesaj.secili { background: #b3e5fc !important; outline: 2px solid #0288d1; }
+        .mesaj.secili::before { content: '✔'; position: absolute; top: -8px; left: -8px; background: #0288d1; color: white; width: 20px; height: 20px; border-radius: 50%; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+        .iletildi { font-size: 0.72rem; color: #777; font-style: italic; margin-top: 2px; }
+        #secimBar { display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 150; background: #0288d1; color: white; padding: 10px 12px; align-items: center; gap: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.25); }
+        #secimBar b { flex: 1; }
+        #secimBar button { background: rgba(255,255,255,0.15); border: none; color: white; font-size: 0.85rem; padding: 7px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+        #secimBar button:disabled { opacity: 0.4; cursor: default; }
+        #iletPencere { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 500; align-items: center; justify-content: center; padding: 15px; }
+        #iletPencere .ic { background: white; border-radius: 12px; width: 100%; max-width: 380px; max-height: 80dvh; display: flex; flex-direction: column; }
+        #iletPencere .bas { padding: 14px 16px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; font-weight: bold; }
+        #iletAra { margin: 10px 12px 4px; padding: 8px 12px; border-radius: 18px; border: 1px solid #ccc; font-size: 16px; outline: none; }
+        #iletListe { list-style: none; margin: 0; padding: 0 0 8px; overflow-y: auto; }
+        #iletListe li { padding: 12px 16px; border-bottom: 1px solid #f0f0f0; cursor: pointer; }
+        #iletListe li:hover { background: #f5f5f5; }
         .zaman-bar { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 4px; }
         .zaman { font-size: 0.6rem; color: #888; }
         .tik-isareti { font-size: 0.8rem; color: #888; font-weight: bold; }
@@ -137,6 +154,14 @@
             <button id="aramaTemizle" title="Temizle">✕</button>
         </div>
 
+        <div id="secimBar">
+            <button onclick="secimBitir()" title="Seçimi iptal et">✕</button>
+            <b id="secimSayi">0 seçildi</b>
+            <button id="secimKopyala" onclick="seciliKopyala()" title="Metni kopyala">📋</button>
+            <button id="secimIlet" onclick="iletPenceresiAc()">↪️ İlet</button>
+            <button id="secimSil" onclick="seciliSil()" style="background:#dc3545;">🗑️ Sil</button>
+        </div>
+
         <div id="ozelModBar">
             <span id="ozelHedefIsim"></span>
             <strong style="cursor:pointer" onclick="ozelModKapat()">✕ Kapat</strong>
@@ -166,6 +191,7 @@
         <div class="menu-satir"><span>🔊 Ses</span> <input type="checkbox" id="sesToggle" checked></div>
         <div class="menu-satir"><span>🔔 Masaüstü bildirimleri</span> <input type="checkbox" id="bildirimToggle" onchange="bildirimAyarla(this)"></div>
         <div class="menu-satir"><span>⌨️ Enter ile gönder</span> <input type="checkbox" id="enterToggle" checked></div>
+        <div style="font-size:0.75rem; color:#777; margin:4px 0 8px;">💡 Mesaj seçmek için mesaja <b>basılı tut</b> (telefon) ya da <b>sağ tıkla</b> (bilgisayar). Sonra silebilir, iletebilir veya kopyalayabilirsin.</div>
         <button class="menu-btn" style="background:#6c757d;" onclick="cikisYap()">🚪 ÇIKIŞ YAP</button>
 
         <div id="adminBolum">
@@ -178,6 +204,14 @@
             <button class="menu-btn" style="background:#20c997;" onclick="ozelMesajlariTasi()">🔐 ESKİ ÖZEL MESAJLARI TAŞI</button>
             <button class="menu-btn" style="background:#fd7e14;" onclick="eskiKayitlariTemizle()">🧹 ESKİ KULLANICI KAYITLARINI TEMİZLE</button>
             <button class="menu-btn" style="background:#dc3545;" onclick="gecmisiTemizle()">SIFIRLA</button>
+        </div>
+    </div>
+
+    <div id="iletPencere">
+        <div class="ic">
+            <div class="bas"><span id="iletBaslik">↪️ Kime iletilsin?</span><span style="cursor:pointer" onclick="document.getElementById('iletPencere').style.display='none'">✕</span></div>
+            <input type="search" id="iletAra" placeholder="Kişi ara..." autocomplete="off">
+            <ul id="iletListe"></ul>
         </div>
     </div>
 
@@ -457,7 +491,9 @@
                 $('onlineSayisi').innerText = aktifler.size + " Aktif Kullanıcı" + (toplamOkunmamis ? ` · 🔴 ${toplamOkunmamis} yeni özel mesaj` : '');
             };
             rehberYenile = rehberCiz;
-            onValue(ref(db, 'tum_kullanicilar'), (s) => { hepsiKullanici = s.val() || {}; rehberCiz(); });
+            onValue(ref(db, 'tum_kullanicilar'), (s) => { hepsiKullanici = s.val() || {}; rehberVeri = hepsiKullanici; rehberCiz(); });
+            // "Benden sil" ile gizlenen mesajlar (sadece bana ait liste)
+            onValue(ref(db, 'gizli/' + benimID), (s) => { gizliSet = new Set(Object.keys(s.val() || {})); renderMesajlar(); }, () => {});
             onValue(ref(db, 'online_kullanicilar'), (s) => { onlineHam = s.val() || {}; rehberCiz(); });
             setInterval(rehberCiz, 15000);   // süresi dolanlar listeden düşsün
 
@@ -564,17 +600,167 @@
             }, (err) => console.warn("Özel konuşma okunamadı:", sid, err.message));
         };
 
+        // =====================================================
+        //        MESAJ SEÇME → SİL / İLET / KOPYALA
+        // =====================================================
+        let secimModu = false;
+        const secili = new Set();
+        let gizliSet = new Set();
+        let rehberVeri = {};
+
+        const secimGuncelle = () => {
+            const n = secili.size;
+            $('secimSayi').innerText = `${n} seçildi`;
+            ['secimKopyala', 'secimIlet', 'secimSil'].forEach(id => $(id).disabled = n === 0);
+            document.querySelectorAll('#mesajlar .mesaj').forEach(d => d.classList.toggle('secili', secili.has(d.dataset.key)));
+        };
+        const secimBaslat = (key) => {
+            secimModu = true;
+            document.body.classList.add('secim-modu');
+            $('secimBar').style.display = 'flex';
+            if (key) secili.add(key);
+            secimGuncelle();
+        };
+        window.secimBitir = () => {
+            secimModu = false; secili.clear();
+            document.body.classList.remove('secim-modu');
+            $('secimBar').style.display = 'none';
+            document.querySelectorAll('#mesajlar .mesaj.secili').forEach(d => d.classList.remove('secili'));
+        };
+        const secimDegistir = (key) => {
+            secili.has(key) ? secili.delete(key) : secili.add(key);
+            if (!secili.size) secimBitir(); else secimGuncelle();
+        };
+
+        // Her mesaj balonuna: uzun bas (telefon) / sağ tık (bilgisayar) → seçim başlar; seçim modunda tık → seç/bırak
+        const secimOlaylari = (div, key) => {
+            let zamanlayici = null, uzunBasildi = false;
+            const iptal = () => { clearTimeout(zamanlayici); zamanlayici = null; };
+            div.addEventListener('pointerdown', (e) => {
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                uzunBasildi = false;
+                zamanlayici = setTimeout(() => {
+                    uzunBasildi = true;
+                    if (navigator.vibrate) navigator.vibrate(30);
+                    secimModu ? secimDegistir(key) : secimBaslat(key);
+                }, 500);
+            });
+            ['pointerup', 'pointerleave', 'pointercancel', 'pointermove'].forEach(ev => div.addEventListener(ev, (e) => {
+                if (ev === 'pointermove' && Math.abs(e.movementX) + Math.abs(e.movementY) < 4) return;
+                iptal();
+            }));
+            div.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                if (uzunBasildi) return;
+                secimModu ? secimDegistir(key) : secimBaslat(key);
+            });
+            div.addEventListener('click', (e) => {
+                if (uzunBasildi) { e.preventDefault(); e.stopPropagation(); uzunBasildi = false; return; }
+                if (!secimModu) return;
+                e.preventDefault(); e.stopPropagation();   // seçim modunda resim açma / dosya indirme olmasın
+                secimDegistir(key);
+            }, true);
+        };
+
+        // Seçilenleri ekrandaki sırayla döndür
+        const seciliMesajlar = () => {
+            const veri = aktifVeri();
+            return Object.keys(veri).filter(k => secili.has(k) && veri[k]).map(k => [k, veri[k]]);
+        };
+
+        window.seciliKopyala = async () => {
+            const metin = seciliMesajlar().map(([k, m]) =>
+                `[${m.zaman || ''}] ${m.kullanici || 'Anonim'}: ` + (m.tip === 'metin' ? metinGetir(k, m) : (m.tip === 'gorsel' ? '📷 Fotoğraf' : '📄 ' + (m.dosyaAdi || 'Dosya')))
+            ).join('\n');
+            try { await navigator.clipboard.writeText(metin); toast('📋 Kopyalandı'); }
+            catch { prompt('Kopyalamak için Ctrl+C:', metin); }
+            secimBitir();
+        };
+
+        // SİL: kendi mesajların herkesten silinir; başkasınınkiler sadece senden gizlenir (admin her mesajı herkesten silebilir)
+        window.seciliSil = async () => {
+            const liste = seciliMesajlar();
+            if (!liste.length) return;
+            const yol = aktifYol();
+            const herkesten = liste.filter(([, m]) => m.senderId === benimID || benAdmin);
+            const bendenGizle = liste.filter(([, m]) => !(m.senderId === benimID || benAdmin));
+            let soru = '';
+            if (herkesten.length) soru += `🗑️ ${herkesten.length} mesaj HERKESTEN silinecek (geri alınamaz).\n`;
+            if (bendenGizle.length) soru += `🙈 Başkasına ait ${bendenGizle.length} mesaj sadece SENİN ekranından kaldırılacak; diğerleri görmeye devam eder.\n`;
+            if (!confirm(soru + '\nDevam edilsin mi?')) return;
+            const yollar = {};
+            herkesten.forEach(([k]) => yollar[`${yol}/${k}`] = null);
+            bendenGizle.forEach(([k]) => yollar[`gizli/${benimID}/${k}`] = true);
+            try {
+                await parcaliGuncelle(yollar, 100);
+                toast(`🗑️ ${liste.length} mesaj silindi`);
+                secimBitir();
+            } catch (e) { alert('Silinemedi: ' + e.message + '\n\nVeritabanı kurallarını güncellediğinden emin ol.'); }
+        };
+
+        // İLET: kişi seçme penceresi
+        window.iletPenceresiAc = () => {
+            if (!secili.size) return;
+            $('iletBaslik').innerText = `↪️ ${secili.size} mesaj kime iletilsin?`;
+            $('iletAra').value = '';
+            iletListeCiz();
+            $('iletPencere').style.display = 'flex';
+        };
+        const iletListeCiz = () => {
+            const q = kucuk($('iletAra').value.trim());
+            const ul = $('iletListe');
+            ul.innerHTML = '';
+            const ekle = (yazi, hedef, isim) => {
+                const li = document.createElement('li');
+                li.textContent = yazi;
+                li.addEventListener('click', () => seciliIlet(hedef, isim));
+                ul.appendChild(li);
+            };
+            if (!q || kucuk('genel sohbet').includes(q)) ekle('💬 Genel sohbet (herkes)', null, 'Genel sohbet');
+            Object.keys(rehberVeri)
+                .filter(id => rehberVeri[id]?.v === 2 && id !== benimID && (!q || kucuk(rehberVeri[id].isim).includes(q)))
+                .sort((a, b) => String(rehberVeri[a].isim).localeCompare(String(rehberVeri[b].isim), 'tr'))
+                .forEach(id => ekle('🔒 ' + (rehberVeri[id].isim || 'Anonim'), id, rehberVeri[id].isim || 'Anonim'));
+            if (!ul.children.length) ul.innerHTML = '<li style="color:#888; cursor:default;">Kimse bulunamadı</li>';
+        };
+        $('iletAra').addEventListener('input', iletListeCiz);
+        $('iletPencere').addEventListener('click', (e) => { if (e.target.id === 'iletPencere') e.target.style.display = 'none'; });
+
+        const seciliIlet = async (hedef, isim) => {
+            const liste = seciliMesajlar();
+            $('iletPencere').style.display = 'none';
+            if (!liste.length) return;
+            const benimIsim = ($('isim').value || 'Anonim').trim().slice(0, 30);
+            try {
+                for (const [, m] of liste) {   // sırayla gönder ki sıra bozulmasın
+                    const yeni = {
+                        senderId: benimID, kullanici: benimIsim, tip: m.tip,
+                        zaman: zamanDamgasi(), ts: Date.now(), okundu: false,
+                        iletildi: true, kaynak: String(m.kaynak || m.kullanici || 'Anonim').slice(0, 30)
+                    };
+                    if (m.tip === 'metin') yeni.metin = m.metin;
+                    else { yeni.veri = m.veri; yeni.dosyaAdi = m.dosyaAdi; }
+                    await mesajYaz(yeni, hedef);
+                }
+                toast(`↪️ ${liste.length} mesaj iletildi → ${isim}`);
+                secimBitir();
+            } catch (e) { alert('İletilemedi: ' + e.message); }
+        };
+
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && secimModu) secimBitir(); });
+
         // ---------- Mesaj yaz (genel ya da özel) ----------
-        const mesajYaz = (veri) => {
-            if (!aliciID) return push(ref(db, 'mesajlar'), veri);
-            const sid = aktifSohbetId();
+        // hedef: null = genel sohbet, kullanıcı kimliği = o kişiyle özel sohbet (varsayılan: açık sohbet)
+        const mesajYaz = (veri, hedef = aliciID) => {
+            if (!hedef) return push(ref(db, 'mesajlar'), veri);
+            const sid = sohbetIdOf(benimID, hedef);
             ozelDinle(sid);
             const key = push(ref(db, 'ozel_mesajlar/' + sid)).key;
             // Tek seferde: mesaj + iki tarafın konuşma listesi
             return update(ref(db), {
-                ['ozel_mesajlar/' + sid + '/' + key]: { ...veri, aliciId: aliciID },
-                ['ozel_kutular/' + benimID + '/' + sid]: { karsi: aliciID, son: serverTimestamp() },
-                ['ozel_kutular/' + aliciID + '/' + sid]: { karsi: benimID, son: serverTimestamp() }
+                ['ozel_mesajlar/' + sid + '/' + key]: { ...veri, aliciId: hedef },
+                ['ozel_kutular/' + benimID + '/' + sid]: { karsi: hedef, son: serverTimestamp() },
+                ['ozel_kutular/' + hedef + '/' + sid]: { karsi: benimID, son: serverTimestamp() }
             });
         };
         const aramaUyuyorMu = (key, m) => {
@@ -598,6 +784,7 @@
                 const m = veri[key];
                 if (!m) return;
                 if (!aliciID && m.aliciId) return;   // taşınmamış eski özel mesajlar genelde gösterilmez
+                if (gizliSet.has(key)) return;        // "benden sil" ile gizlenenler
                 toplam++;
                 if (!aramaUyuyorMu(key, m)) return;
                 eslesen++;
@@ -605,9 +792,11 @@
                 const bendenMi = m.senderId === benimID;
                 const herkeseMi = !aliciID;
                 const div = document.createElement('div');
-                div.className = `mesaj ${bendenMi ? 'mesaj-sag' : 'mesaj-sol'} ${!herkeseMi ? 'mesaj-ozel' : ''}`;
+                div.className = `mesaj ${bendenMi ? 'mesaj-sag' : 'mesaj-sol'} ${!herkeseMi ? 'mesaj-ozel' : ''} ${secili.has(key) ? 'secili' : ''}`;
+                div.dataset.key = key;
 
                 let html = `<strong>${vurgula(m.kullanici || "Anonim")}${!herkeseMi ? ' 🔒' : ''}</strong>`;
+                if (m.iletildi) html += `<div class="iletildi">↪️ İletildi${m.kaynak ? ' · ' + esc(m.kaynak) : ''}</div>`;
                 if (m.tip === 'metin') html += `<div class="mesaj-metin">${vurgula(metinGetir(key, m))}</div>`;
                 else if (m.tip === 'gorsel') html += `<img src="${esc(guvenliVeri(m.veri))}" alt="${esc(m.dosyaAdi)}" style="max-width:100%; border-radius:8px; display:block; margin-top:5px; cursor:pointer;">`;
                 else html += `<a href="${esc(guvenliVeri(m.veri))}" download="${esc(m.dosyaAdi)}" style="display:block; margin-top:5px; color:#0275d8;">📄 ${vurgula(m.dosyaAdi)}</a>`;
@@ -617,7 +806,8 @@
                 div.innerHTML = html;
 
                 const img = div.querySelector('img');
-                if (img) img.addEventListener('click', () => { const w = window.open(); if (w) w.document.write(`<img src="${img.src}" style="max-width:100%">`); });
+                if (img) img.addEventListener('click', () => { if (secimModu) return; const w = window.open(); if (w) w.document.write(`<img src="${img.src}" style="max-width:100%">`); });
+                secimOlaylari(div, key);
 
                 container.appendChild(div);
 
@@ -1054,6 +1244,7 @@
 
         // ---------- Modlar / Menüler ----------
         window.ozelModAc = (id, isim) => {
+            secimBitir();
             aliciID = id;
             ozelDinle(sohbetIdOf(benimID, id));
             $('ozelModBar').style.display = 'flex';
@@ -1061,7 +1252,7 @@
             $('onlineMenu').style.display = 'none';
             ilkYukleme = true; renderMesajlar(); ilkYukleme = false;
         };
-        window.ozelModKapat = () => { aliciID = null; $('ozelModBar').style.display = 'none'; ilkYukleme = true; renderMesajlar(); ilkYukleme = false; };
+        window.ozelModKapat = () => { secimBitir(); aliciID = null; $('ozelModBar').style.display = 'none'; ilkYukleme = true; renderMesajlar(); ilkYukleme = false; };
         window.onlineListesiAc = (e) => { e.stopPropagation(); $('ayarlarMenu').style.display = 'none'; $('onlineMenu').style.display = 'block'; };
         window.ayarlariAcKapat = (e) => { e.stopPropagation(); $('onlineMenu').style.display = 'none'; const m = $('ayarlarMenu'); m.style.display = m.style.display === 'block' ? 'none' : 'block'; };
         ['onlineMenu', 'ayarlarMenu'].forEach(id => $(id).addEventListener('click', (e) => e.stopPropagation()));
